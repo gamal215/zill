@@ -29,6 +29,7 @@ const ZONES = [
 const PIT = {id:'pit', name:'قاع التِّنِّين', house:'عرين التِّنِّين', y0:0, y1:HT,
   ground:['#2e1f19','#2a1c16','#261913'], path:['#4e2c22','#47261d'], water:['#8a2f10','#e0641c'],
   accent:'#8a2f1c', accent2:'#ff9a4a', dark:'#1a100c', helm:'horned', emblem:'flame'};
+const ARENA = {x0:13, x1:27, y0:64, y1:92, cx:20};
 let arenaMode = false;
 const zoneAt = ty => arenaMode ? PIT : (ZONES.find(z => ty >= z.y0 && ty < z.y1) || ZONES[0]);
 
@@ -127,44 +128,49 @@ function genArena(){
   roadSegs = []; waterBodies = []; camps = [];
   for (let ty=0; ty<HT; ty++)
     for (let tx=0; tx<WT; tx++){
-      const inChamber = tx>=9 && tx<=WT-10 && ty>=18 && ty<=92;
+      const inChamber = tx>=ARENA.x0 && tx<=ARENA.x1 && ty>=ARENA.y0 && ty<=ARENA.y1;
       setTile(tx,ty, inChamber ? T.ASH : T.ROCK);
     }
-  [[20,72,6,4],[43,62,7,4],[45,82,5,3],[17,50,4,3],[46,30,5,3]].forEach(([cx,cy,rx,ry]) => {
+  // أرضية القاع: حفر حمم حوالين الساحة
+  [[ARENA.x0+3,ARENA.y1-6,2,1],[ARENA.x1-3,ARENA.y1-9,2,1],
+   [ARENA.x0+2,ARENA.y0+14,2,1],[ARENA.x1-2,ARENA.y0+10,2,1],
+   [ARENA.cx,ARENA.y0+3,3,1]].forEach(([cx,cy,rx,ry]) => {
     for (let y=cy-ry;y<=cy+ry;y++) for (let x=cx-rx;x<=cx+rx;x++){
       const dd = ((x-cx)/rx)**2 + ((y-cy)/ry)**2;
       if (dd < 1) setTile(x,y,T.WATER);
     }
     waterBodies.push({x:cx*TILE+20, y:cy*TILE+20, rx:rx*TILE, ry:ry*TILE, lava:true});
   });
-  for (let i=0;i<30;i++){
-    const tx = 12 + Math.floor(hash2(i,21)*(WT-24));
-    const ty = 22 + Math.floor(hash2(i,33)*66);
+  // صخور متكسّرة حوالين الحيطة
+  for (let i=0;i<16;i++){
+    const tx = ARENA.x0+1 + Math.floor(hash2(i,21)*(ARENA.x1-ARENA.x0-2));
+    const ty = ARENA.y0+2 + Math.floor(hash2(i,33)*(ARENA.y1-ARENA.y0-4));
     if (tileAt(tx,ty) !== T.ASH) continue;
-    setTile(tx,ty,T.ROCK); setTile(tx+1,ty,T.ROCK); setTile(tx,ty+1,T.ROCK);
+    setTile(tx,ty,T.ROCK);
   }
-  for (let i=0;i<44;i++){
-    const tx = 12 + Math.floor(hash2(i,7)*(WT-24));
-    const ty = 20 + Math.floor(hash2(i,13)*70);
+  // عضم الضحايا
+  for (let i=0;i<18;i++){
+    const tx = ARENA.x0+1 + Math.floor(hash2(i,7)*(ARENA.x1-ARENA.x0-2));
+    const ty = ARENA.y0+2 + Math.floor(hash2(i,13)*(ARENA.y1-ARENA.y0-4));
     if (tileAt(tx,ty) !== T.ASH) continue;
-    props.push({k:'bones', x:tx*TILE+20, y:ty*TILE+20, s:rnd(0.8,1.4)});
+    props.push({k:'bones', x:tx*TILE+20, y:ty*TILE+20, s:rnd(0.9,1.6)});
   }
-  for (let i=0;i<9;i++){
-    const tx = 14 + Math.floor(hash2(i,41)*(WT-28));
-    const ty = 24 + Math.floor(hash2(i,43)*60);
-    if (tileAt(tx,ty) !== T.ASH) continue;
-    braziers.push({x:tx*TILE+20, y:ty*TILE+20, used:0, smoke:true});
-  }
+  // مشاعل على الحيطة
+  [[ARENA.x0+1,ARENA.y1-2],[ARENA.x1-1,ARENA.y1-2],[ARENA.x0+1,ARENA.y1-14],
+   [ARENA.x1-1,ARENA.y1-14],[ARENA.cx-3,ARENA.y0+2],[ARENA.cx+3,ARENA.y0+2]].forEach(([tx,ty]) => {
+    if (tileAt(tx,ty) === T.ASH) braziers.push({x:tx*TILE+20, y:ty*TILE+20, used:0, smoke:true});
+  });
+  props.push({k:'bones', x:ARENA.cx*TILE+20, y:(ARENA.y0+10)*TILE+20, s:2.6});
 }
 
 function startArena(){
   arenaMode = true;
   genArena();
   const p = G.player;
-  p.x = 31*TILE+20; p.y = 88*TILE;
+  p.x = ARENA.cx*TILE+20; p.y = (ARENA.y1-2)*TILE;
   p.hp = Math.min(p.maxHp, p.hp + 45); p.invuln = 1.6; p.state = 'idle';
   G.cam.x = p.x; G.cam.y = p.y - 30;
-  const dr = mkEnemy('dragon', 31*TILE+20, 38*TILE+20);
+  const dr = mkEnemy('dragon', ARENA.cx*TILE+20, (ARENA.y0+12)*TILE);
   G.enemies = [dr]; G.dragon = dr;
   G.total = 1; G.kills = 0; G.arena = true;
   G.parts = []; G.texts = []; G.proj = []; G.trail = []; G.combo = 0; G.comboT = 0;
@@ -504,8 +510,13 @@ function update(dt){
   G.camTarget.x = p.x; G.camTarget.y = p.y - 30;
   G.cam.x = lerp(G.cam.x, G.camTarget.x, 1 - Math.pow(0.0015, dt));
   G.cam.y = lerp(G.cam.y, G.camTarget.y, 1 - Math.pow(0.0015, dt));
-  G.cam.x = clamp(G.cam.x, W/2, WORLD_W-W/2);
-  G.cam.y = clamp(G.cam.y, H/2, WORLD_H-H/2);
+  if (arenaMode){
+    G.cam.x = clamp(G.cam.x, ARENA.x0*TILE+W/2, ARENA.x1*TILE+TILE-W/2);
+    G.cam.y = clamp(G.cam.y, ARENA.y0*TILE+H/2, ARENA.y1*TILE+TILE-H/2);
+  } else {
+    G.cam.x = clamp(G.cam.x, W/2, WORLD_W-W/2);
+    G.cam.y = clamp(G.cam.y, H/2, WORLD_H-H/2);
+  }
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt*26);
   if (G.flash > 0) G.flash = Math.max(0, G.flash - dt*2);
 
@@ -870,9 +881,9 @@ function drawWater(){
   waterBodies.forEach(w => {
     if (Math.abs(w.x-G.cam.x) > W/2+w.rx+80 || Math.abs(w.y-G.cam.y) > H/2+w.ry+80) return;
     ctx.save();
-    ctx.fillStyle = 'rgba(120,90,50,0.35)';
-    ctx.beginPath(); ctx.ellipse(w.x, w.y+4, w.rx+7, w.ry+6, 0, 0, Math.PI*2); ctx.fill();
     const hot = !!w.lava;
+    ctx.fillStyle = hot ? '#241310' : 'rgba(120,90,50,0.35)';
+    ctx.beginPath(); ctx.ellipse(w.x, w.y+4, w.rx+9, w.ry+8, 0, 0, Math.PI*2); ctx.fill();
     const g1 = ctx.createRadialGradient(w.x-w.rx*0.2, w.y-w.ry*0.3, 4, w.x, w.y, Math.max(w.rx,w.ry));
     if (hot){
       g1.addColorStop(0,'#ffc062'); g1.addColorStop(0.45,'#e0641c'); g1.addColorStop(0.8,'#8f2408'); g1.addColorStop(1,'#4a1204');
@@ -1325,17 +1336,53 @@ function drawDragon(e){
   }
   if (e.state === 'breath'){
     ctx.save();
-    ctx.globalAlpha = 0.34 + 0.10*Math.sin(G.t*20);
-    const g1 = ctx.createRadialGradient(mouthX, mouthY, 8,
-                                        e.x+Math.cos(e.face)*150, mouthY+Math.sin(e.face)*60, 220);
-    g1.addColorStop(0,'rgba(255,235,160,0.95)');
-    g1.addColorStop(0.4,'rgba(255,130,40,0.5)');
-    g1.addColorStop(1,'rgba(200,40,10,0)');
+    const len = 300;
+    // القمع الخارجي
+    const g1 = ctx.createRadialGradient(mouthX, mouthY, 6, mouthX, mouthY, len);
+    g1.addColorStop(0,'rgba(255,246,205,0.92)');
+    g1.addColorStop(0.18,'rgba(255,196,80,0.78)');
+    g1.addColorStop(0.5,'rgba(240,96,26,0.5)');
+    g1.addColorStop(1,'rgba(120,20,5,0)');
     ctx.fillStyle = g1;
     ctx.beginPath();
-    ctx.moveTo(e.x, mouthY);
-    ctx.arc(e.x, mouthY, 300, e.face-0.42, e.face+0.42);
+    ctx.moveTo(mouthX, mouthY);
+    const wob = Math.sin(G.t*16)*0.03;
+    ctx.arc(mouthX, mouthY, len, e.face-0.42+wob, e.face+0.42+wob);
     ctx.closePath(); ctx.fill();
+    // القلب السخن
+    const g2 = ctx.createRadialGradient(mouthX, mouthY, 4, mouthX, mouthY, len*0.55);
+    g2.addColorStop(0,'rgba(255,255,230,0.95)');
+    g2.addColorStop(0.5,'rgba(255,214,110,0.6)');
+    g2.addColorStop(1,'rgba(255,120,30,0)');
+    ctx.fillStyle = g2;
+    ctx.beginPath();
+    ctx.moveTo(mouthX, mouthY);
+    ctx.arc(mouthX, mouthY, len*0.55, e.face-0.24, e.face+0.24);
+    ctx.closePath(); ctx.fill();
+    // كتل لهب متحركة
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i=0;i<9;i++){
+      const ph = (G.t*2.6 + i*0.37) % 1;
+      const d = 24 + ph*len*0.95;
+      const off = Math.sin(G.t*9 + i*2.1) * (10 + ph*46);
+      const bx = mouthX + Math.cos(e.face)*d - Math.sin(e.face)*off;
+      const by = mouthY + Math.sin(e.face)*d + Math.cos(e.face)*off;
+      const rr = (8 + ph*22) * (1 - ph*0.35);
+      const fg = ctx.createRadialGradient(bx,by,1,bx,by,rr);
+      fg.addColorStop(0,'rgba(255,225,140,'+(0.55*(1-ph*0.7))+')');
+      fg.addColorStop(1,'rgba(220,70,10,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.arc(bx,by,rr,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // دخان على الطرف
+    for (let i=0;i<3;i++){
+      const ph = ((G.t*0.9 + i*0.33) % 1);
+      const d = len*0.75 + ph*70;
+      const bx = mouthX + Math.cos(e.face)*d, by = mouthY + Math.sin(e.face)*d;
+      ctx.fillStyle = 'rgba(60,34,26,'+(0.18*(1-ph))+')';
+      ctx.beginPath(); ctx.arc(bx + Math.sin(G.t+i)*10, by - ph*26, 16+ph*26, 0, Math.PI*2); ctx.fill();
+    }
     ctx.restore();
   }
 }
