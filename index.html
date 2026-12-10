@@ -78,6 +78,29 @@ canvas{display:block;width:100%;height:100%}
 .screen .cr{position:absolute;bottom:16px;font-size:10.5px;color:#8d7355}
 .screen .keys{font-size:11px;color:#b79a76;margin-top:10px;line-height:1.9}
 .hidden{display:none!important}
+/* ---------- الصوت والغنيمة والحدّاد ---------- */
+#snd{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:10px;width:34px;height:34px;border-radius:50%;
+  border:1.5px solid var(--line);background:rgba(11,7,4,.55);color:#e3cda3;font-size:15px;line-height:1;
+  display:flex;align-items:center;justify-content:center;pointer-events:auto;font-family:inherit}
+#snd.off{color:#6b5940;border-color:#2c2118}
+#coinRow{display:flex;align-items:center;gap:4px;font-size:11px;color:#ffd97a;margin-top:2px}
+#coinRow .cico{font-size:10px;color:#e0a44b}
+#shop{position:fixed;left:50%;bottom:170px;transform:translateX(-50%) translateY(12px);width:min(320px,86vw);
+  background:linear-gradient(180deg,rgba(30,20,12,.96),rgba(14,9,6,.97));border:1.5px solid #6b4a26;
+  border-radius:16px;padding:10px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;
+  box-shadow:0 10px 30px rgba(0,0,0,.6);z-index:20}
+#shop.on{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+#shop .hd{font-size:11px;color:#e3cda3;text-align:center;margin-bottom:7px;letter-spacing:1px}
+#shop .hd b{color:#ffd97a}
+#shop button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-family:inherit;font-size:12px;font-weight:700;color:#231404;background:linear-gradient(180deg,#e8b45f,#c98d34);
+  border:1.5px solid #f0c982;border-radius:11px;padding:9px 11px;margin-bottom:6px;box-shadow:0 3px 0 #6b4715}
+#shop button:last-child{margin-bottom:0}
+#shop button:active{transform:translateY(2px);box-shadow:0 1px 0 #6b4715}
+#shop button .lv{font-size:9px;letter-spacing:1px;color:#5a3a12}
+#shop button.poor{background:linear-gradient(180deg,#5a4a38,#3a2e22);color:#9a8161;border-color:#4a3623;box-shadow:0 3px 0 #241a12}
+#shop button.poor .lv{color:#7a6448}
+#shop button.maxed{background:linear-gradient(180deg,#5c7a4a,#3c5730);color:#e8f0d8;border-color:#8fb070;box-shadow:0 3px 0 #24331c}
 #dead,#win{background:radial-gradient(120% 80% at 50% 0%,rgba(42,26,12,.96),rgba(11,7,4,.985) 70%)}
 </style>
 </head>
@@ -90,6 +113,7 @@ canvas{display:block;width:100%;height:100%}
       <div id="hpLabel"><span>الحياة</span><span id="hpNum">120</span></div>
       <div id="hpBar"><div id="hpFill"></div></div>
       <div id="kills">٠ من الأعداء</div>
+      <div id="coinRow"><span class="cico">◈</span><span id="coins">0</span></div>
     </div>
     <div id="zone">الصحراء الحمراء</div>
   </div>
@@ -98,6 +122,8 @@ canvas{display:block;width:100%;height:100%}
   <div id="bossbar"><div class="nm">قاع التِّنِّين · التِّنِّين</div><div class="tr"><div id="bossfill"></div></div></div>
   <div id="banner"></div>
 </div>
+
+<button id="snd" aria-label="الصوت">♪</button>
 
 <div id="stickZone"><div id="stick"><div id="knob"></div></div></div>
 <div id="btns">
@@ -109,13 +135,20 @@ canvas{display:block;width:100%;height:100%}
   </svg></button>
 </div>
 
+<div id="shop">
+  <div class="hd">الحدّاد · <b><span id="shopCoins">0</span></b> ◈</div>
+  <button id="buy-atk"><span class="bl">سيف أحدّ · ٢٠</span><span class="lv">○○○○○</span></button>
+  <button id="buy-hp"><span class="bl">دِرع أتقل · ٢٥</span><span class="lv">○○○○○</span></button>
+  <button id="buy-spd"><span class="bl">خفّة · ١٨</span><span class="lv">○○○○○</span></button>
+</div>
+
 <div class="screen" id="title">
   <div class="sub">ظِلّ التِّنِّين</div>
   <h1>الرحلة إلى حَجَر الشمس</h1>
   <p>العرش فاضي من سنين، وأربعة بيوت بتقسم الأرض. إنت آخر حارس من حرس العرش القديم، راجع من الجنوب على رجليك، وسيفك معاك.</p>
   <p>امشي الطريق شمالًا: الصحرا، الواحة، ممرّ التِّنِّين، لحد <b>حَجَر الشمس</b>. كل بيت له جنده وأسلوبه، وكل أرض بتتغيّر لما تسقط جندها.</p>
   <button id="startBtn">ابدأ الرحلة</button>
-  <div class="keys">عصا الحركة على الشمال · زرار السيف على اليمين<br>نار التنين بتتجهز لما تخلص جند</div>
+  <div class="keys">عصا الحركة على الشمال · زرار السيف على اليمين<br>نار التنين بتتجهز لما تخلص جند<br>العدو بيسقط دهب — خُده للحدّاد اللي جنبك في الأول</div>
   <button class="link" id="boardBtn">العب نسخة العرش الاستراتيجية</button>
   <div class="cr">© جمال أيمن</div>
 </div>

@@ -175,6 +175,7 @@ function startArena(){
   G.total = 1; G.kills = 0; G.arena = true;
   G.parts = []; G.texts = []; G.proj = []; G.trail = []; G.combo = 0; G.comboT = 0;
   G.zone = PIT; G.shake = 12; G.flash = 0.35;
+  SFX.roar();
   toast(PIT.name + '<small>' + PIT.house + '</small>');
   syncHud(true);
 }
@@ -292,10 +293,116 @@ function genWorld(){
       if (tileAt(tx,ty) !== T.WATER) props.push({k:'rock', x:tx*TILE+rnd(-6,6), y:ty*TILE+rnd(-6,6), s:rnd(8,14)});
     }
   });
+  // حدّاد عند نقطة البداية
+  const fy = HT-16;
+  props.push({k:'forge', x:pathX(fy)*TILE + 124, y:fy*TILE, s:2.2});
   ZONES.forEach((z,i) => {
     const ty = z.y0 + 3;
     banners.push({x:(pathX(ty)-5)*TILE, y:ty*TILE, z:i, side:-1});
     banners.push({x:(pathX(ty)+5)*TILE, y:ty*TILE, z:i, side:1});
+  });
+}
+
+
+/* ============================ الغنيمة ============================ */
+function dropLoot(e){
+  const big = e.type === 'boss' || e.type === 'dragon';
+  const n = big ? 14 : (e.type === 'heavy' ? 6 : 3);
+  for (let i=0;i<n;i++){
+    const a = rnd(0, Math.PI*2), s = rnd(40, 130);
+    G.pickups.push({x:e.x, y:e.y - e.r*0.5, vx:Math.cos(a)*s, vy:Math.sin(a)*s - 50,
+                    v: big ? 3 : 1, t:0, life:30});
+  }
+}
+function updatePickups(dt){
+  const p = G.player;
+  for (let i=G.pickups.length-1;i>=0;i--){
+    const c = G.pickups[i];
+    c.t += dt; c.life -= dt;
+    const dx = p.x-c.x, dy = p.y-c.y, d = Math.hypot(dx,dy) || 1;
+    if (d < 160 && !p.dead){
+      const pull = 700 * (1 - d/160);
+      c.vx += dx/d*pull*dt; c.vy += dy/d*pull*dt;
+    }
+    c.vx *= 0.93; c.vy *= 0.93;
+    c.x += c.vx*dt; c.y += c.vy*dt;
+    if (d < 26 && !p.dead){
+      G.coins += c.v;
+      SFX.coin();
+      floatText(c.x, c.y-12, '+'+c.v, '#ffd97a');
+      G.pickups.splice(i,1); continue;
+    }
+    if (c.life <= 0) G.pickups.splice(i,1);
+  }
+}
+function drawPickups(){
+  G.pickups.forEach(c => {
+    if (Math.abs(c.x-G.cam.x) > W/2+40 || Math.abs(c.y-G.cam.y) > H/2+40) return;
+    const bob = Math.sin(G.t*5 + c.x*0.05)*2;
+    const fade = c.life < 3 ? (0.35 + 0.65*Math.abs(Math.sin(G.t*8))) : 1;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = 'rgba(255,210,120,0.20)';
+    ctx.beginPath(); ctx.arc(c.x, c.y+bob, 11, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffd05a';
+    ctx.strokeStyle = '#6b4715'; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(c.x, c.y-6+bob); ctx.lineTo(c.x+5, c.y+bob);
+    ctx.lineTo(c.x, c.y+6+bob); ctx.lineTo(c.x-5, c.y+bob);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,235,0.8)';
+    ctx.fillRect(c.x-1.2, c.y-3+bob, 2, 3);
+    ctx.restore();
+  });
+}
+
+/* ============================ الحدّاد ============================ */
+const UPGRADES = [
+  {id:'atk', name:'سيف أحدّ',  desc:'+٦ ضرر',  cost:l => 20 + l*18, max:5},
+  {id:'hp',  name:'دِرع أتقل', desc:'+٢٥ حياة', cost:l => 25 + l*20, max:5},
+  {id:'spd', name:'خفّة',      desc:'+٧٪ سرعة', cost:l => 18 + l*16, max:5}
+];
+function buyUpgrade(id){
+  const u = UPGRADES.find(x => x.id === id);
+  if (!u || G.state !== 'play') return;
+  const lvl = G.upg[id] || 0;
+  if (lvl >= u.max) return;
+  const price = u.cost(lvl);
+  if (G.coins < price){ SFX.ui(); floatText(G.player.x, G.player.y-40, 'مش كفاية', '#ff9a7a'); return; }
+  G.coins -= price;
+  G.upg[id] = lvl + 1;
+  const p = G.player;
+  if (id === 'hp'){ p.maxHp += 25; p.hp = Math.min(p.maxHp, p.hp + 25); }
+  if (id === 'spd'){ p.spd = 172 * (1 + G.upg.spd*0.07); }
+  SFX.buy();
+  floatText(p.x, p.y-46, u.name + ' ↑', '#9fe0a0');
+  syncHud(true);
+}
+let shopShown = false;
+function updateShop(){
+  const p = G.player;
+  const f = props.find(pr => pr.k === 'forge');
+  const near = !!f && !p.dead && Math.hypot(p.x-f.x, p.y-f.y) < 92;
+  if (near !== shopShown){
+    shopShown = near;
+    document.getElementById('shop').classList.toggle('on', near);
+    if (near) SFX.ui();
+  }
+  if (!near) return;
+  UPGRADES.forEach(u => {
+    const lvl = G.upg[u.id] || 0;
+    const price = u.cost(lvl);
+    const btn = document.getElementById('buy-'+u.id);
+    if (!btn) return;
+    const maxed = lvl >= u.max;
+    btn.classList.toggle('maxed', maxed);
+    btn.classList.toggle('poor', !maxed && G.coins < price);
+    const lbl = btn.querySelector('.bl');
+    const want = maxed ? u.name + ' · أقصى' : u.name + ' · ' + price;
+    if (lbl && lbl.textContent !== want) lbl.textContent = want;
+    const lv = btn.querySelector('.lv');
+    const wantLv = '●'.repeat(lvl) + '○'.repeat(u.max - lvl);
+    if (lv && lv.textContent !== wantLv) lv.textContent = wantLv;
   });
 }
 
@@ -309,13 +416,76 @@ const FOES = {
   boss:  {hp:620, spd:74, dmg:24, reach:100, windup:0.72, size:2.0,   w:'great',  aggro:420}
 };
 
+
+/* ============================ الصوت ============================ */
+const SFX = (() => {
+  let ac = null, on = true, master = null, nbuf = null;
+  function init(){
+    if (ac){ if (ac.state === 'suspended') ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      ac = new AC();
+      master = ac.createGain(); master.gain.value = 0.45; master.connect(ac.destination);
+    } catch(e){ ac = null; }
+  }
+  function env(g, t0, a, d, v){
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t0 + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d);
+  }
+  function tone(f, f2, dur, type, vol, when){
+    if (!on || !ac) return;
+    const t0 = ac.currentTime + (when || 0);
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'square';
+    o.frequency.setValueAtTime(f, t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(24, f2), t0 + dur);
+    env(g, t0, 0.006, dur, vol == null ? 0.16 : vol);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.06);
+  }
+  function noise(dur, vol, lp, hp, when){
+    if (!on || !ac) return;
+    const t0 = ac.currentTime + (when || 0);
+    if (!nbuf){
+      nbuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.4), ac.sampleRate);
+      const d = nbuf.getChannelData(0);
+      for (let i=0;i<d.length;i++) d[i] = Math.random()*2 - 1;
+    }
+    const s = ac.createBufferSource(); s.buffer = nbuf;
+    const g = ac.createGain(); env(g, t0, 0.004, dur, vol == null ? 0.2 : vol);
+    const lo = ac.createBiquadFilter(); lo.type = 'lowpass'; lo.frequency.value = lp || 1800;
+    const hi = ac.createBiquadFilter(); hi.type = 'highpass'; hi.frequency.value = hp || 100;
+    s.connect(hi); hi.connect(lo); lo.connect(g); g.connect(master);
+    s.start(t0); s.stop(t0 + dur + 0.06);
+  }
+  return {
+    init,
+    isOn(){ return on; },
+    toggle(){ on = !on; if (on) init(); return on; },
+    swing(){ noise(0.12, 0.16, 2600, 800); },
+    hit(){ noise(0.08, 0.26, 3400, 500); tone(190, 96, 0.09, 'square', 0.10); },
+    block(){ tone(900, 1500, 0.07, 'square', 0.10); noise(0.06, 0.16, 5200, 1800); },
+    heavy(){ noise(0.17, 0.30, 2000, 180); tone(120, 52, 0.2, 'sawtooth', 0.14); },
+    die(){ tone(320, 70, 0.3, 'sawtooth', 0.12); noise(0.22, 0.16, 1100, 140); },
+    coin(){ tone(1180, 1580, 0.06, 'square', 0.08); tone(1580, 2100, 0.08, 'square', 0.06, 0.055); },
+    hurt(){ tone(240, 110, 0.18, 'square', 0.14); noise(0.12, 0.14, 900, 200); },
+    roar(){ tone(96, 40, 0.85, 'sawtooth', 0.20); tone(150, 62, 0.6, 'square', 0.10, 0.05); noise(0.75, 0.14, 700, 70); },
+    fire(){ noise(0.65, 0.18, 1300, 180); tone(180, 60, 0.5, 'sawtooth', 0.08); },
+    buy(){ tone(520, 800, 0.09, 'triangle', 0.12); tone(800, 1080, 0.11, 'triangle', 0.09, 0.08); },
+    win(){ [523, 659, 784, 1046].forEach((f, i) => tone(f, f, 0.26, 'triangle', 0.13, i * 0.12)); },
+    ui(){ tone(700, 900, 0.05, 'triangle', 0.10); }
+  };
+})();
+
 const G = {
   state:'title',
   t:0, freeze:0, shake:0, flash:0,
   kills:0, fire:0, total:0, fireWasReady:false, slowmo:0, shakeDir:0, trail:[], combo:0, comboT:0, punch:0,
   zone:null,
   cam:{x:0,y:0}, camTarget:{x:0,y:0},
-  player:null, enemies:[], proj:[], parts:[], texts:[],
+  player:null, enemies:[], proj:[], parts:[], texts:[], pickups:[],
+  coins:0, upg:{atk:0, hp:0, spd:0}, nearForge:false,
   hitStop:0
 };
 
@@ -433,6 +603,8 @@ function damageEnemy(e, dmg, fromX, fromY, heavy){
     G.hitStop = e.type === 'boss' ? 0.2 : (heavy ? 0.13 : 0.09);
     G.shake = e.type === 'boss' ? 20 : 13;
     G.shakeDir = e.dieDir;
+    dropLoot(e);
+    SFX.die();
     if (e.type === 'dragon'){
       G.shake = 30; G.slowmo = 1.1; G.flash = 0.6;
       toast('التِّنِّين وقع');
@@ -464,6 +636,7 @@ function hurtPlayer(dmg, fromX, fromY){
   G.flash = 0.25;
   spark(p.x, p.y-p.r, 10, '#c2452a', 200, 0.5);
   floatText(p.x, p.y-p.r*2.4, dmg+'', '#ff8f6a');
+  SFX.hurt();
   if (p.hp <= 0){ p.hp = 0; p.dead = true; setTimeout(die, 650); }
 }
 
@@ -504,6 +677,8 @@ function update(dt){
 
   updatePlayer(dt);
   updateEnemies(dt);
+  updatePickups(dt);
+  updateShop();
   updateProjectiles(dt);
   updateParts(dt);
 
@@ -590,7 +765,7 @@ function doPlayerHit(){
     if (d > 74 + e.r) return;
     const a = Math.atan2(e.y-p.y, e.x-p.x);
     if (Math.abs(angDiff(a, p.face)) > 1.15) return;
-    let dmg = Math.round(rnd(19,26) * (1 + Math.min(G.combo,6)*0.06));
+    let dmg = Math.round((rnd(19,26) + (G.upg.atk||0)*6) * (1 + Math.min(G.combo,6)*0.06));
     const blocked = e.type === 'shield' && e.state !== 'stagger' && e.state !== 'recover'
                     && Math.abs(angDiff(Math.atan2(p.y-e.y, p.x-e.x), e.face)) < 1.05;
     if (blocked){
@@ -599,10 +774,12 @@ function doPlayerHit(){
       ring(e.x, e.y-e.r*0.9, 120, 'rgba(210,225,255,0.9)');
       floatText(e.x, e.y-e.r*2.2, 'درع', '#cfe0ff');
       G.hitStop = 0.06; G.shake = Math.max(G.shake, 6);
+      SFX.block();
     } else {
       sparkDir(e.x - Math.cos(p.face)*6, e.y - e.r*0.9, 10, '#ffe0a0', 300, 0.4, p.face, 0.6);
       ring(e.x, e.y-e.r*0.9, 150, 'rgba(255,240,205,0.85)');
       G.combo++; G.comboT = 2.2;
+      if (G.combo % 5 === 0) SFX.heavy(); else SFX.hit();
     }
     damageEnemy(e, dmg, p.x, p.y, false);
     hitAny = true;
@@ -1702,6 +1879,59 @@ function drawProp(pr){
     ctx.strokeStyle = 'rgba(255,150,70,'+(0.3+0.18*Math.sin(G.t*2.4))+')';
     ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(pr.x, pr.y, 34*s, 20*s, 0, 0, Math.PI*2); ctx.stroke();
+  } else if (pr.k === 'forge'){
+    const s = pr.s, x = pr.x, y = pr.y;
+    const glow = 0.5 + 0.35*Math.sin(G.t*4.2);
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.beginPath(); ctx.ellipse(x, y+3, 34*s, 10*s, 0, 0, Math.PI*2); ctx.fill();
+    // هالة النار على الأرض
+    const pool = ctx.createRadialGradient(x, y-8*s, 4, x, y-8*s, 46*s);
+    pool.addColorStop(0,'rgba(255,140,50,'+(0.45*glow)+')');
+    pool.addColorStop(1,'rgba(255,90,20,0)');
+    ctx.fillStyle = pool;
+    ctx.beginPath(); ctx.ellipse(x, y-8*s, 46*s, 22*s, 0, 0, Math.PI*2); ctx.fill();
+    // جسم الفرن الحجري
+    ctx.fillStyle = '#4c3a29';
+    ctx.beginPath();
+    ctx.moveTo(x-26*s, y+2*s); ctx.lineTo(x-22*s, y-30*s);
+    ctx.lineTo(x+20*s, y-30*s); ctx.lineTo(x+26*s, y+2*s);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#170e08'; ctx.lineWidth = 2.4; ctx.stroke();
+    // فتحة النار
+    const fire = ctx.createRadialGradient(x-2*s, y-12*s, 2, x-2*s, y-12*s, 15*s);
+    fire.addColorStop(0,'rgba(255,240,180,'+(0.85*glow+0.15)+')');
+    fire.addColorStop(0.5,'rgba(255,140,50,'+(0.8*glow+0.1)+')');
+    fire.addColorStop(1,'rgba(150,40,10,0.15)');
+    ctx.fillStyle = fire;
+    ctx.beginPath(); ctx.ellipse(x-2*s, y-12*s, 14*s, 9*s, 0, 0, Math.PI*2); ctx.fill();
+    // جمر
+    ctx.fillStyle = 'rgba(255,190,90,'+(0.6+0.3*glow)+')';
+    for (let i=0;i<4;i++){
+      const bx = x + (-9 + i*6)*s, by = y - (8 + (i%2)*3)*s;
+      ctx.beginPath(); ctx.arc(bx, by, 2.4*s, 0, Math.PI*2); ctx.fill();
+    }
+    // مدخنة
+    ctx.fillStyle = '#3b2c1f';
+    ctx.fillRect(x+6*s, y-48*s, 12*s, 20*s);
+    ctx.strokeStyle = '#170e08'; ctx.lineWidth = 2; ctx.strokeRect(x+6*s, y-48*s, 12*s, 20*s);
+    // سندان
+    ctx.fillStyle = '#3a3038';
+    ctx.fillRect(x+22*s, y-14*s, 7*s, 14*s);
+    ctx.beginPath();
+    ctx.moveTo(x+14*s, y-19*s); ctx.lineTo(x+38*s, y-19*s); ctx.lineTo(x+34*s, y-13*s);
+    ctx.lineTo(x+18*s, y-13*s); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#0e0a0c'; ctx.lineWidth = 1.8; ctx.stroke();
+    // مطرقة مسنودة
+    ctx.strokeStyle = '#7a5228'; ctx.lineWidth = 3.2*s;
+    ctx.beginPath(); ctx.moveTo(x-20*s, y+1*s); ctx.lineTo(x-13*s, y-20*s); ctx.stroke();
+    ctx.fillStyle = '#8f8f98';
+    ctx.fillRect(x-19*s, y-28*s, 12*s, 7*s);
+    ctx.strokeStyle = '#0e0a0c'; ctx.lineWidth = 1.6; ctx.strokeRect(x-19*s, y-28*s, 12*s, 7*s);
+    // شرار ودخان
+    if (Math.random() < 0.30)
+      G.parts.push({x:x+rnd(-6,6), y:y-46*s, vx:rnd(-6,6), vy:-26, life:1.8, max:1.8, r:rnd(3,7), col:'rgba(150,140,125,0.20)', g:-8});
+    if (Math.random() < 0.12)
+      spark(x + rnd(-8,8), y-14*s, 1, '#ffb45c', 70, 0.5);
   } else if (pr.k === 'sitting'){
     const s = pr.s, z = ZONES[pr.z];
     ctx.fillStyle = 'rgba(0,0,0,0.26)';
@@ -1939,6 +2169,7 @@ function render(){
     ctx.translate(W/2, H/2); ctx.scale(sc, sc); ctx.translate(-W/2, -H/2);
   }
   drawTerrain();
+  drawPickups();
   drawWorldEntities();
   drawProjectiles();
   drawTrail();
@@ -1962,6 +2193,10 @@ function syncHud(force){
     document.getElementById('hpFill').style.width = hpPct+'%';
     document.getElementById('hpNum').textContent = Math.max(0, Math.round(p.hp));
   }
+  const co = document.getElementById('coins');
+  if (co && G.coins !== hudCache.coins){ hudCache.coins = G.coins; co.textContent = G.coins; }
+  const sc = document.getElementById('shopCoins');
+  if (sc && sc.textContent !== String(G.coins)) sc.textContent = G.coins;
   const killed = G.kills;
   const ks = killed + ' من ' + G.total + ' سقطوا';
   if (ks !== hudCache.kills){ hudCache.kills = ks; document.getElementById('kills').textContent = ks; }
@@ -2076,6 +2311,7 @@ function attack(){
   p.state = 'attack'; p.st = 0; p.hitDone = false; p.atkCd = 0.33;
   p.vx += Math.cos(p.face)*95; p.vy += Math.sin(p.face)*95;
   G.punch = 0.6;
+  SFX.swing();
 }
 
 function dragonFire(){
@@ -2095,6 +2331,7 @@ function dragonFire(){
     if (Math.abs(angDiff(Math.atan2(e.y-p.y, e.x-p.x), p.face)) > 1.2) return;
     damageEnemy(e, 55, p.x, p.y, true);
   });
+  SFX.fire();
   toast('نار التنين');
 }
 
@@ -2104,6 +2341,8 @@ function startGame(){
   G.player = makePlayer();
   spawnEnemies();
   G.state = 'play'; G.fire = 0; G.kills = 0; G.zone = null;
+  G.coins = 0; G.pickups = []; G.upg = {atk:0, hp:0, spd:0}; shopShown = false;
+  document.getElementById('shop').classList.remove('on');
   G.parts = []; G.texts = []; G.proj = []; G.shake = 0; G.flash = 0; G.t = 0;
   G.cam.x = G.player.x; G.cam.y = G.player.y;
   document.getElementById('title').classList.add('hidden');
@@ -2122,6 +2361,7 @@ function die(){
 
 function win(){
   G.state = 'win';
+  SFX.win();
   setTimeout(() => {
     document.getElementById('winTxt').textContent = G.arena
       ? 'قتلت التِّنِّين في ' + Math.max(1, Math.round(G.t/60)) + ' دقيقة، والقاع بقى ليك.'
@@ -2151,6 +2391,24 @@ function init(){
   document.getElementById('retryBtn').addEventListener('click', startGame);
   document.getElementById('againBtn').addEventListener('click', startGame);
   document.getElementById('boardBtn').addEventListener('click', () => { location.href = 'board.html'; });
+  ['atk','hp','spd'].forEach(id => {
+    const b = document.getElementById('buy-'+id);
+    if (!b) return;
+    const go = ev => { ev.preventDefault(); ev.stopPropagation(); buyUpgrade(id); };
+    b.addEventListener('touchstart', go, {passive:false});
+    b.addEventListener('click', go);
+  });
+  const sndBtn = document.getElementById('snd');
+  if (sndBtn){
+    sndBtn.addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation();
+      const on = SFX.toggle();
+      sndBtn.classList.toggle('off', !on);
+      sndBtn.textContent = on ? '♪' : '×';
+      if (on) SFX.ui();
+    });
+  }
+  document.getElementById('startBtn').addEventListener('click', () => SFX.init());
   requestAnimationFrame(loop);
 }
 
