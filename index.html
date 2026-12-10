@@ -27,6 +27,14 @@ canvas{display:block;width:100%;height:100%}
 #zone{flex:0 0 auto;text-align:center;font-size:10.5px;color:#e3cda3;background:rgba(11,7,4,.55);
   border:1px solid var(--line);border-radius:99px;padding:4px 10px}
 #kills{font-size:10px;color:#c9ae86;text-align:center;margin-top:3px}
+#bossbar{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 62px);transform:translateX(-50%);width:62%;opacity:0;transition:opacity .3s;pointer-events:none}
+#bossbar.on{opacity:1}
+#bossbar .nm{font-size:10px;color:#ffcf9a;text-align:center;letter-spacing:1px;margin-bottom:3px;text-shadow:0 1px 6px #000}
+#bossbar .tr{height:9px;border:1.5px solid #0b0704;border-radius:99px;background:#241a12;overflow:hidden;box-shadow:0 0 0 1px rgba(240,220,180,.2)}
+#bossfill{height:100%;width:100%;background:linear-gradient(180deg,#ffb45f,#a82a12);transition:width .15s}
+#combo{position:fixed;top:74px;right:14px;direction:ltr;font-size:16px;font-weight:800;color:#ffd27a;
+  text-shadow:0 2px 10px #000,0 0 16px rgba(224,164,75,.5);opacity:0;transition:opacity .18s;pointer-events:none}
+#combo.on{opacity:1}
 #progress{position:fixed;left:8px;top:50%;transform:translateY(-50%);width:4px;height:42vh;
   background:rgba(240,220,180,.12);border-radius:9px;overflow:hidden}
 #progFill{position:absolute;bottom:0;left:0;right:0;height:0%;background:linear-gradient(180deg,#e0a44b,#8a3a1e)}
@@ -86,6 +94,8 @@ canvas{display:block;width:100%;height:100%}
     <div id="zone">الصحراء الحمراء</div>
   </div>
   <div id="progress"><div id="progFill"></div></div>
+  <div id="combo"></div>
+  <div id="bossbar"><div class="nm">قاع التِّنِّين · التِّنِّين</div><div class="tr"><div id="bossfill"></div></div></div>
   <div id="banner"></div>
 </div>
 
