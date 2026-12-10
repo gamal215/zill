@@ -2084,10 +2084,22 @@ function drawWorldEntities(){
   if (p){
     list.push({y:p.y, f:()=>{
       const swing = p.state === 'attack' ? clamp(p.st/0.3, 0, 1) : 0;
+      // حلقة ذهبية تحت رجلين البطل: علامة ثابتة بتفرّقه عن الجند
+      if (!p.dead){
+        const rr = 15.5 + Math.sin(G.t*2.6)*0.9;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,206,120,0.10)';
+        ctx.beginPath(); ctx.ellipse(p.x, p.y+3, rr, rr*0.40, 0, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,214,140,0.62)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y+3, rr, rr*0.40, 0, 0, Math.PI*2); ctx.stroke();
+        ctx.restore();
+      }
       drawFighter(p.x, p.y, {
         face:p.face, step:p.step, moving:p.moving, swing,
-        colour:'#efe0c0', accent:'#e0a44b', ink:'#1b1208', cape:'#8a3a1e',
-        weapon:'sword', size:1.3, flash:p.hitFlash>0,
+        colour:'#f8ebcd', accent:'#ffcf6b', ink:'#1b1208', cape:'#b8391c',
+        weapon:'sword', size:1.45, flash:p.hitFlash>0,
+        plume:true, plumeCol:'#ffcf6b',
         alpha: p.dead ? 0.45 : (p.invuln > 0 && Math.floor(G.t*18)%2 ? 0.6 : 1),
         slashCol:'rgba(255,246,214,0.95)'
       });
