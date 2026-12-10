@@ -713,6 +713,8 @@ function update(dt){
   const z = zoneAt(Math.floor(p.y/TILE));
   if (!G.zone || G.zone.id !== z.id){
     G.zone = z;
+    const zi = ZONES.indexOf(z);
+    if (zi > (G.cp || 0)) G.cp = zi;
     toast(z.name + '<small>' + z.house + '</small>');
   }
   syncHud();
@@ -2678,6 +2680,8 @@ function dragonFire(){
 
 /* ============================ الحالة ============================ */
 function startGame(){
+  arenaMode = false;              // كان بيفضل شغال بعد موتة في قاع التنين
+  G.arena = false; G.arenaReady = false; G.dragon = null; G.cp = 0;
   genWorld();
   G.player = makePlayer();
   spawnEnemies();
@@ -2696,11 +2700,30 @@ function startGame(){
   syncHud(true);
 }
 
+function retryRun(){
+  const coins = G.coins, upg = Object.assign({}, G.upg), cp = G.cp || 0;
+  startGame();
+  if (cp > 0){
+    G.coins = coins; G.upg = upg;
+    const z = ZONES[cp];
+    const ty = Math.min(HT-7, z.y1 - 3);
+    G.player.x = pathX(ty)*TILE+20; G.player.y = ty*TILE;
+    G.player.hp = G.player.maxHp;
+    G.player.invuln = 2.5;          // فرصة يلم نفسه قبل ما الجند يهجموا
+    G.cam.x = G.player.x; G.cam.y = G.player.y;
+    G.zone = null;
+    syncHud(true);
+    floatText(G.player.x, G.player.y-40, z.name, '#ffd97a');
+  }
+}
+
 function die(){
   G.state = 'dead';
   const killed = G.total - G.enemies.filter(e=>!e.dead).length;
+  const back = ZONES[G.cp || 0];
   document.getElementById('deadTxt').textContent =
-    'وصلت لـ' + (G.zone ? G.zone.name : 'الطريق') + ' وسقطت. ' + killed + ' من جند البيوت سقطوا قبلك.';
+    'وصلت لـ' + (G.zone ? G.zone.name : 'الطريق') + ' وسقطت. ' + killed + ' من جند البيوت سقطوا قبلك.'
+    + (G.cp > 0 ? ' هترجع من أول ' + back.name + ' بدهبك وتطويرك.' : '');
   document.getElementById('dead').classList.remove('hidden');
 }
 
@@ -2733,7 +2756,8 @@ function init(){
   G.cam.x = G.player.x; G.cam.y = G.player.y;
   render();
   document.getElementById('startBtn').addEventListener('click', startGame);
-  document.getElementById('retryBtn').addEventListener('click', startGame);
+  document.getElementById('retryBtn').addEventListener('click', retryRun);
+  document.getElementById('freshBtn').addEventListener('click', startGame);
   document.getElementById('againBtn').addEventListener('click', startGame);
   document.getElementById('boardBtn').addEventListener('click', () => { location.href = 'board.html'; });
   ['atk','hp','spd'].forEach(id => {
