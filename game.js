@@ -2712,6 +2712,15 @@ function retryRun(){
     G.player.invuln = 2.5;          // فرصة يلم نفسه قبل ما الجند يهجموا
     G.cam.x = G.player.x; G.cam.y = G.player.y;
     G.zone = null;
+    // نبعد الجند اللي واقفين على نقطة الرجوع
+    G.enemies.forEach(e => {
+      if (e.dead) return;
+      const dx = e.x-G.player.x, dy = e.y-G.player.y, d = Math.hypot(dx,dy)||1;
+      if (d >= 130) return;
+      const nx = G.player.x + dx/d*175, ny = G.player.y + dy/d*175;
+      if (solidAt(nx,ny)) return;
+      e.x = nx; e.y = ny; e.home.x = nx; e.home.y = ny; e.aggro = 0;
+    });
     syncHud(true);
     floatText(G.player.x, G.player.y-40, z.name, '#ffd97a');
   }
