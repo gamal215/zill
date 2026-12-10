@@ -993,6 +993,23 @@ function resize(){
 function drawTerrain(){
   const x0 = Math.floor((G.cam.x - W/2)/TILE)-1, x1 = Math.ceil((G.cam.x + W/2)/TILE)+1;
   const y0 = Math.floor((G.cam.y - H/2)/TILE)-1, y1 = Math.ceil((G.cam.y + H/2)/TILE)+1;
+  // بقع لون ناعمة بتكسر تكرار البلاط
+  const bx0 = Math.floor(x0/3)-1, bx1 = Math.ceil(x1/3)+1;
+  const by0 = Math.floor(y0/3)-1, by1 = Math.ceil(y1/3)+1;
+  for (let py=by0; py<=by1; py++){
+    for (let px2=bx0; px2<=bx1; px2++){
+      const hh = hash2(px2*7 + 3, py*13 + 5);
+      if (hh < 0.42) continue;
+      const cx = (px2*3 + 1.5)*TILE, cy = (py*3 + 1.5)*TILE;
+      const r = TILE*2.8;
+      const dark = hh > 0.68;
+      const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      gr.addColorStop(0, dark ? 'rgba(0,0,0,0.13)' : 'rgba(255,238,200,0.09)');
+      gr.addColorStop(1, dark ? 'rgba(0,0,0,0)' : 'rgba(255,238,200,0)');
+      ctx.fillStyle = gr;
+      ctx.fillRect(cx-r, cy-r, r*2, r*2);
+    }
+  }
   for (let ty=y0; ty<=y1; ty++){
     const z = zoneAt(ty);
     for (let tx=x0; tx<=x1; tx++){
@@ -1012,6 +1029,13 @@ function drawTerrain(){
           ctx.fillStyle = 'rgba(0,0,0,0.14)';
           ctx.beginPath(); ctx.arc(px+10+h*20, py+12+h*16, 2.2, 0, Math.PI*2); ctx.fill();
           ctx.beginPath(); ctx.arc(px+26-h*10, py+28-h*12, 1.6, 0, Math.PI*2); ctx.fill();
+        }
+        if (h > 0.62){
+          // حصى صغير
+          ctx.fillStyle = t===T.ASH ? 'rgba(90,70,55,0.55)' : 'rgba(120,90,55,0.45)';
+          const s1 = 1.6 + h*1.8;
+          ctx.beginPath(); ctx.ellipse(px+8+h*22, py+9+h*14, s1, s1*0.7, 0, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(px+24-h*9, py+26-h*8, s1*0.7, s1*0.5, 0, 0, Math.PI*2); ctx.fill();
         }
         if (h > 0.42){
           ctx.strokeStyle = t===T.ASH ? 'rgba(0,0,0,0.22)' : 'rgba(255,228,175,0.15)';
@@ -1082,6 +1106,21 @@ function drawWater(){
     ctx.strokeStyle = hot ? 'rgba(255,200,140,0.35)' : 'rgba(180,240,235,0.28)';
     ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.ellipse(w.x, w.y, w.rx-2, w.ry-2, 0, 0, Math.PI*2); ctx.stroke();
+    if (!hot){
+      // رغوة الشط
+      ctx.strokeStyle = 'rgba(230,252,248,'+(0.20+0.10*Math.sin(G.t*1.6))+')';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.ellipse(w.x, w.y, w.rx+2, w.ry+2, 0, 0, Math.PI*2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 1.6;
+      for (let k=0;k<3;k++){
+        const a0 = G.t*0.5 + k*2.1;
+        ctx.beginPath();
+        ctx.ellipse(w.x + Math.cos(a0)*w.rx*0.35, w.y + Math.sin(a0)*w.ry*0.35,
+                    w.rx*0.22, w.ry*0.10, 0, 0, Math.PI*2);
+        ctx.stroke();
+      }
+    }
     ctx.strokeStyle = hot ? 'rgba(255,230,180,0.22)' : 'rgba(200,250,250,0.22)';
     ctx.lineWidth = 2;
     for (let i=0;i<3;i++){
@@ -2154,11 +2193,158 @@ function drawLighting(){
   }
 }
 
+
+/* ============================ منظر البداية ============================ */
+function drawTitleScene(){
+  const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0,   '#0d0704');
+  sky.addColorStop(0.30,'#2a1109');
+  sky.addColorStop(0.52,'#6b2a12');
+  sky.addColorStop(0.68,'#c9662e');
+  sky.addColorStop(0.80,'#e59a54');
+  sky.addColorStop(1,   '#2a1409');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+  // نجوم خفيفة فوق
+  for (let i=0;i<40;i++){
+    const x = (hash2(i,3)*W), y = hash2(i,7)*H*0.34;
+    const tw = 0.25 + 0.55*Math.abs(Math.sin(t*1.4 + i));
+    ctx.fillStyle = 'rgba(255,232,200,'+(tw*0.5)+')';
+    ctx.fillRect(x, y, 1.6, 1.6);
+  }
+
+  // الشمس الغايبة
+  const sy = H*0.30;
+  const sun = ctx.createRadialGradient(W*0.5, sy, 3, W*0.5, sy, 185);
+  sun.addColorStop(0,'rgba(255,246,214,0.98)');
+  sun.addColorStop(0.18,'rgba(255,196,110,0.85)');
+  sun.addColorStop(0.45,'rgba(255,120,50,0.30)');
+  sun.addColorStop(1,'rgba(255,80,20,0)');
+  ctx.fillStyle = sun;
+  ctx.beginPath(); ctx.arc(W*0.5, sy, 185, 0, Math.PI*2); ctx.fill();
+
+  // التنين الطاير
+  const dx = W*0.5 + Math.sin(t*0.30)*W*0.17;
+  const dy = H*0.255 + Math.sin(t*0.62)*8;
+  const flap = Math.sin(t*2.1);
+  const sc = 1.45;
+  ctx.save();
+  ctx.translate(dx, dy);
+  ctx.scale(sc, sc);
+  ctx.fillStyle = 'rgba(20,9,5,0.92)';
+  ctx.strokeStyle = 'rgba(255,186,110,0.55)';
+  ctx.lineWidth = 2.2;
+  // جناحين
+  ctx.beginPath();
+  ctx.moveTo(0,-4);
+  ctx.quadraticCurveTo(-38,-58-flap*22, -104,-30-flap*10);
+  ctx.quadraticCurveTo(-64,-2, -8,14);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(2,-6);
+  ctx.quadraticCurveTo(34,-62-flap*22, 96,-34-flap*10);
+  ctx.quadraticCurveTo(58,-4, 8,12);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  // جسم
+  ctx.beginPath(); ctx.ellipse(0, 8, 26, 13, 0, 0, Math.PI*2); ctx.fill();
+  // رقبة وراس
+  ctx.beginPath();
+  ctx.moveTo(14, 2); ctx.quadraticCurveTo(40,-10, 56,-4);
+  ctx.quadraticCurveTo(64,-2, 60,6); ctx.quadraticCurveTo(46,10, 30,14);
+  ctx.closePath(); ctx.fill();
+  // قرون
+  ctx.beginPath(); ctx.moveTo(52,-4); ctx.lineTo(64,-20); ctx.lineTo(58,-3); ctx.closePath(); ctx.fill();
+  // ديل
+  ctx.beginPath();
+  ctx.moveTo(-20,10); ctx.quadraticCurveTo(-58,26,-86,12);
+  ctx.lineTo(-70,6); ctx.quadraticCurveTo(-46,16,-22,4);
+  ctx.closePath(); ctx.fill();
+  // عين
+  ctx.fillStyle = 'rgba(255,210,120,0.95)';
+  ctx.beginPath(); ctx.arc(56,-1,2.1,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  // كثبان
+  const layers = [
+    {y:H*0.405, amp:13, col:'#7d3c19', step:0.006, sp:0.10},
+    {y:H*0.465, amp:18, col:'#4c2211', step:0.0085, sp:0.16},
+    {y:H*0.535, amp:24, col:'#281008', step:0.011, sp:0.22}
+  ];
+  layers.forEach((L, li) => {
+    ctx.fillStyle = L.col;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x=0; x<=W+6; x+=6){
+      const y = L.y + Math.sin(x*L.step + t*L.sp + li)*L.amp + Math.sin(x*L.step*2.7 - t*L.sp*0.7)*L.amp*0.35;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  });
+
+  // أعلام على الكثيب الأوسط
+  for (let i=0;i<4;i++){
+    const bx = W*(0.14 + i*0.24), by = H*0.465 + Math.sin(bx*0.0085 + t*0.16)*18;
+    ctx.strokeStyle = '#1a0c06'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by-34); ctx.stroke();
+    const w = 16 + Math.sin(t*3 + i)*3;
+    ctx.fillStyle = i%2 ? 'rgba(178,68,40,0.85)' : 'rgba(58,79,134,0.85)';
+    ctx.beginPath();
+    ctx.moveTo(bx, by-34);
+    ctx.quadraticCurveTo(bx + w*0.6, by-30, bx + w, by-24);
+    ctx.quadraticCurveTo(bx + w*0.6, by-18, bx, by-16);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // غبار طاير
+  for (let i=0;i<46;i++){
+    const sp = 0.35 + (i%6)*0.12;
+    const x = ((i*151.7 + t*26*sp) % (W+60)) - 30;
+    const y = H*0.18 + ((i*97.3 + Math.sin(t*0.8+i)*22 - t*14*sp) % (H*0.5));
+    ctx.fillStyle = 'rgba(255,214,160,'+(0.06 + (i%4)*0.045)+')';
+    ctx.beginPath(); ctx.arc(x, y, 1 + (i%3)*0.7, 0, Math.PI*2); ctx.fill();
+  }
+
+  // فينييت
+  const vg = ctx.createRadialGradient(W/2, H*0.55, Math.min(W,H)*0.2, W/2, H*0.55, Math.max(W,H)*0.8);
+  vg.addColorStop(0,'rgba(0,0,0,0)');
+  vg.addColorStop(1,'rgba(6,3,1,0.75)');
+  ctx.fillStyle = vg; ctx.fillRect(0,0,W,H);
+}
+
+/* ============================ الجو ============================ */
+const ATMOS = {
+  desert:{col:'236,206,150', tint:'255,150,60', n:26, glow:0.05},
+  oasis: {col:'200,232,168', tint:'110,200,150', n:30, glow:0.05},
+  pass:  {col:'255,150,90',  tint:'200,60,30',  n:34, glow:0.06},
+  throne:{col:'255,226,160', tint:'255,200,110', n:30, glow:0.05},
+  pit:   {col:'255,140,60',  tint:'255,80,20',  n:38, glow:0.07}
+};
+function drawAtmosphere(){
+  const id = (G.zone && G.zone.id) || 'desert';
+  const A = ATMOS[id] || ATMOS.desert;
+  ctx.fillStyle = 'rgba('+A.tint+','+A.glow+')';
+  ctx.fillRect(0,0,W,H);
+  for (let i=0;i<A.n;i++){
+    const sp = 0.3 + (i%5)*0.10;
+    const x = ((i*137.5 + G.t*20*sp) % (W+80)) - 40;
+    const y = ((i*89.3 + Math.sin(G.t*0.7 + i)*26 - G.t*12*sp) % (H+80)) - 40;
+    const r = 0.9 + (i%3)*0.8;
+    ctx.fillStyle = 'rgba('+A.col+','+(0.10 + (i%4)*0.05)+')';
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+  }
+  // ضباب خفيف فوق
+  const hz = ctx.createLinearGradient(0,0,0,H*0.35);
+  hz.addColorStop(0,'rgba('+A.tint+',0.10)');
+  hz.addColorStop(1,'rgba('+A.tint+',0)');
+  ctx.fillStyle = hz; ctx.fillRect(0,0,W,H*0.35);
+}
+
 function render(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.fillStyle = '#0b0704';
   ctx.fillRect(0,0,W,H);
-  if (!G.player) return;
+  if (!G.player || G.state === 'title'){ drawTitleScene(); return; }
   const sd = G.shakeDir || 0;
   const shx = (Math.random()-0.5)*G.shake + Math.cos(sd)*G.shake*0.55;
   const shy = (Math.random()-0.5)*G.shake + Math.sin(sd)*G.shake*0.55;
@@ -2177,6 +2363,7 @@ function render(){
   drawTexts();
   ctx.restore();
   drawLighting();
+  drawAtmosphere();
 }
 
 /* ============================ الواجهة ============================ */
@@ -2348,6 +2535,10 @@ function startGame(){
   document.getElementById('title').classList.add('hidden');
   document.getElementById('dead').classList.add('hidden');
   document.getElementById('win').classList.add('hidden');
+  ['hud','btns','stickZone','snd'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('hidden');
+  });
   syncHud(true);
 }
 
@@ -2409,6 +2600,10 @@ function init(){
     });
   }
   document.getElementById('startBtn').addEventListener('click', () => SFX.init());
+  ['hud','btns','stickZone','snd'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  });
   requestAnimationFrame(loop);
 }
 
