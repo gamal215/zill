@@ -239,7 +239,7 @@ function genWorld(){
       if (near) {
         if (h > 0.93) props.push({k:'pebble', x:tx*TILE+rnd(-10,10), y:ty*TILE+rnd(-10,10), s:rnd(3,6)});
       }
-      else if (h > 0.89 && zid==='desert') props.push({k:'rock', x:tx*TILE+rnd(-8,8), y:ty*TILE+rnd(-8,8), s:rnd(10,18)});
+      else if (h > 0.89 && zid==='desert') props.push({k:'rock', hp:2, x:tx*TILE+rnd(-8,8), y:ty*TILE+rnd(-8,8), s:rnd(10,18)});
       else if (h > 0.84 && zid==='oasis') props.push({k:'palm', x:tx*TILE+rnd(-16,16), y:ty*TILE+rnd(-14,14), s:rnd(0.85,1.25)});
       else if (h > 0.90 && zid==='pass') props.push({k:'spike', x:tx*TILE+rnd(-12,12), y:ty*TILE+rnd(-12,12), s:rnd(0.8,1.35)});
       else if (h > 0.96 && zid==='desert') props.push({k:'dead', x:tx*TILE+rnd(-12,12), y:ty*TILE+rnd(-12,12), s:rnd(0.8,1.15)});
@@ -787,6 +787,36 @@ function doPlayerHit(){
     damageEnemy(e, dmg, p.x, p.y, false);
     hitAny = true;
   });
+  // الصخور في الصحرا بتتكسر بالسيف
+  for (let i=props.length-1; i>=0; i--){
+    const pr = props[i];
+    if (pr.k !== 'rock' || pr.hp == null) continue;
+    const d = Math.hypot(pr.x-p.x, pr.y-p.y);
+    if (d > 70 + pr.s) continue;
+    if (Math.abs(angDiff(Math.atan2(pr.y-p.y, pr.x-p.x), p.face)) > 1.15) continue;
+    pr.hp--; hitAny = true;
+    G.shake = Math.max(G.shake, 3);
+    sparkDir(pr.x, pr.y - pr.s*0.6, 9, '#c9a06a', 280, 0.4, p.face, 0.7);
+    if (pr.hp <= 0){
+      props.splice(i,1);
+      for (let k=0;k<9;k++){
+        const a = rnd(-Math.PI, 0), sp = rnd(50,150);
+        G.parts.push({x:pr.x, y:pr.y-pr.s*0.6, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp,
+                      life:rnd(0.5,0.9), max:0.9, r:rnd(2,5),
+                      col: k%2 ? 'rgba(122,88,54,0.95)' : 'rgba(74,52,33,0.95)', g:420});
+      }
+      ring(pr.x, pr.y-pr.s*0.5, 90, 'rgba(200,170,120,0.7)');
+      floatText(pr.x, pr.y-pr.s*1.2, 'انكسرت', '#ffd97a');
+      SFX.heavy();
+      const n = Math.random() < 0.35 ? 2 : 1;
+      for (let k=0;k<n;k++){
+        const a = rnd(0, Math.PI*2), sp = rnd(35,95);
+        G.pickups.push({x:pr.x, y:pr.y-pr.s*0.5, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-45, v:1, t:0, life:30});
+      }
+    } else {
+      SFX.block();
+    }
+  }
   if (hitAny){ G.hitStop = 0.05; G.shake = Math.max(G.shake, 4.5); }
   else spark(p.x + Math.cos(p.face)*40, p.y + Math.sin(p.face)*40, 3, 'rgba(240,220,180,0.5)', 60, 0.25);
 }
@@ -1647,6 +1677,29 @@ function drawProp(pr){
     ctx.lineTo(pr.x+s*0.36, pr.y-s*0.66);
     ctx.lineTo(pr.x-s*0.4, pr.y-s*0.5);
     ctx.closePath(); ctx.fill();
+    if (pr.hp === 1){
+      // شقوق بعد أول ضربة
+      ctx.strokeStyle = 'rgba(24,16,9,0.85)'; ctx.lineWidth = Math.max(2.5, s*0.16);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pr.x-s*0.55, pr.y-s*0.58);
+      ctx.lineTo(pr.x-s*0.12, pr.y-s*0.8);
+      ctx.lineTo(pr.x+s*0.25, pr.y-s*0.4);
+      ctx.moveTo(pr.x-s*0.12, pr.y-s*0.8);
+      ctx.lineTo(pr.x-s*0.05, pr.y-s*0.12);
+      ctx.moveTo(pr.x+s*0.25, pr.y-s*0.4);
+      ctx.lineTo(pr.x+s*0.5, pr.y-s*0.16);
+      ctx.stroke();
+    }
+    if (pr.hp != null && G.player){
+      const dp = Math.hypot(pr.x-G.player.x, pr.y-G.player.y);
+      if (dp < 155){
+        // لمعة صغيرة بتقول إن الصخرة بتتكسر
+        const gl = 0.30 + 0.38*Math.abs(Math.sin(G.t*3.4 + pr.x*0.07));
+        ctx.fillStyle = 'rgba(255,228,150,'+gl.toFixed(3)+')';
+        ctx.beginPath(); ctx.arc(pr.x+pr.s*0.42, pr.y-pr.s*0.92, 2.4, 0, Math.PI*2); ctx.fill();
+      }
+    }
   } else if (pr.k === 'pebble' || pr.k === 'rubble'){
     const s = pr.s;
     ctx.fillStyle = pr.k === 'rubble' ? '#8a7a5e' : '#6a5236';
