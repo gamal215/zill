@@ -37,7 +37,9 @@ const clamp = (v,a,b) => v<a?a:v>b?b:v;
 const lerp = (a,b,t) => a+(b-a)*t;
 const dist2 = (a,b) => { const dx=a.x-b.x, dy=a.y-b.y; return dx*dx+dy*dy; };
 const angDiff = (a,b) => { let d=(a-b)%(Math.PI*2); if(d>Math.PI)d-=Math.PI*2; if(d<-Math.PI)d+=Math.PI*2; return d; };
-function hash2(x,y){ let n = x*374761393 + y*668265263; n = (n ^ (n>>13)) * 1274126177; return ((n ^ (n>>16)) >>> 0) / 4294967295; }
+// إصلاح: الضرب كان بيطلع فوق 32 بت فالناتج بيتقّص وبيوقف عند 0.5،
+// فكل حاجة معتمدة على hash2 (النخل، العشب، الشوك، الشجر الميت، الحجر، الرُكام) كانت مش بتتولّد.
+function hash2(x,y){ let n = Math.imul(x,374761393) + Math.imul(y,668265263); n = Math.imul(n ^ (n>>>13), 1274126177); return ((n ^ (n>>>16)) >>> 0) / 4294967295; }
 const rnd = (a,b) => a + Math.random()*(b-a);
 
 /* ============================ العالم ============================ */
@@ -232,14 +234,15 @@ function genWorld(){
       const h = hash2(tx,ty);
       const near = nearPathTile(tx,ty,2);
       const zid = zoneAt(ty).id;
-      if (h > 0.93 && !near) setTile(tx,ty,T.ROCK);
-      else if (near) {
+      // سقف الحجر اتشال: مع إصلاح hash2 بقى بيقفل جيوب مش ممكن الوصولها،
+      // فبقى الحجر حصى وزينة بس (props) مش تضاريس صلبة.
+      if (near) {
         if (h > 0.93) props.push({k:'pebble', x:tx*TILE+rnd(-10,10), y:ty*TILE+rnd(-10,10), s:rnd(3,6)});
       }
       else if (h > 0.89 && zid==='desert') props.push({k:'rock', x:tx*TILE+rnd(-8,8), y:ty*TILE+rnd(-8,8), s:rnd(10,18)});
-      else if (h > 0.84 && zid==='oasis') props.push({k:'palm', x:tx*TILE, y:ty*TILE, s:rnd(0.85,1.25)});
-      else if (h > 0.90 && zid==='pass') props.push({k:'spike', x:tx*TILE, y:ty*TILE, s:rnd(0.8,1.35)});
-      else if (h > 0.96 && zid==='desert') props.push({k:'dead', x:tx*TILE, y:ty*TILE, s:rnd(0.8,1.15)});
+      else if (h > 0.84 && zid==='oasis') props.push({k:'palm', x:tx*TILE+rnd(-16,16), y:ty*TILE+rnd(-14,14), s:rnd(0.85,1.25)});
+      else if (h > 0.90 && zid==='pass') props.push({k:'spike', x:tx*TILE+rnd(-12,12), y:ty*TILE+rnd(-12,12), s:rnd(0.8,1.35)});
+      else if (h > 0.96 && zid==='desert') props.push({k:'dead', x:tx*TILE+rnd(-12,12), y:ty*TILE+rnd(-12,12), s:rnd(0.8,1.15)});
       else if (h > 0.95 && zid==='throne') props.push({k:'column', x:tx*TILE, y:ty*TILE, s:rnd(0.9,1.25)});
       else if (h > 0.80 && zid==='oasis') props.push({k:'grass', x:tx*TILE+rnd(-12,12), y:ty*TILE+rnd(-12,12), s:rnd(0.7,1.1)});
       else if (h > 0.90 && zid==='throne') props.push({k:'rubble', x:tx*TILE+rnd(-10,10), y:ty*TILE+rnd(-10,10), s:rnd(4,9)});
