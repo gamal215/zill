@@ -254,6 +254,14 @@ function genWorld(){
     }
   }
   props.push({k:'throne', x:31*TILE+20, y:8*TILE+20, s:1.9});
+  // أطلال حوش الشمس: أعمدة مكسورة وأجزاء واقعية
+  for (let i=0;i<18;i++){
+    const ty = 5 + Math.floor(hash2(i,17)*19);
+    const tx = 4 + Math.floor(hash2(i,23)*54);
+    if (nearPathTile(tx,ty,1)) continue;
+    if (tileAt(tx,ty) !== T.PLAZA) continue;
+    props.push({k: i%2 ? 'stump' : 'drum', x:tx*TILE+20+rnd(-8,8), y:ty*TILE+20+rnd(-6,6), s:rnd(0.9,1.35)});
+  }
   // شارع الأعمدة قصاد العرش
   for (let ty=11; ty<24; ty+=3){
     const px = pathX(ty);
@@ -1081,15 +1089,28 @@ function drawTerrain(){
         }
       }
       if (t === T.PLAZA){
-        ctx.strokeStyle = 'rgba(58,46,30,0.34)';
-        ctx.lineWidth = 1.5;
+        // بلاط حَجَر الشمس: لحام أعوجّ بدل شبكة مسطرة
+        const jx = (h*2-1)*5.5, jy = (hash2(ty,tx+31)*2-1)*5.5;
+        ctx.strokeStyle = 'rgba(52,41,26,0.40)';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(px, py+TILE-1); ctx.lineTo(px+TILE, py+TILE-1);
-        ctx.moveTo(px+TILE-1, py); ctx.lineTo(px+TILE-1, py+TILE);
+        if (hash2(tx*3+7, ty*5+11) > 0.22){
+          ctx.moveTo(px-1, py+TILE-1+jy);
+          ctx.quadraticCurveTo(px+TILE*0.5, py+TILE-1+jx, px+TILE+1, py+TILE-1+jy*0.7);
+        }
+        if (hash2(tx*5+13, ty*7+3) > 0.22){
+          ctx.moveTo(px+TILE-1+jx, py-1);
+          ctx.quadraticCurveTo(px+TILE-1+jy, py+TILE*0.5, px+TILE-1+jx*0.7, py+TILE+1);
+        }
         ctx.stroke();
-        if (h > 0.9){
-          ctx.strokeStyle = 'rgba(40,30,18,0.38)';
-          ctx.beginPath(); ctx.moveTo(px+8,py+6); ctx.lineTo(px+16,py+18); ctx.lineTo(px+12,py+30); ctx.stroke();
+        if (h > 0.74){
+          ctx.strokeStyle = 'rgba(36,27,16,0.42)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(px+6+h*10, py+3);
+          ctx.lineTo(px+12+h*8, py+14+h*7);
+          ctx.lineTo(px+8+h*11, py+TILE-4);
+          ctx.stroke();
         }
       }
       if (t === T.ROCK || t === T.WALL){
@@ -1741,21 +1762,86 @@ function drawProp(pr){
     ctx.beginPath(); ctx.moveTo(pr.x-2*s, pr.y-15*s); ctx.lineTo(pr.x-11*s, pr.y-24*s); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(pr.x-2*s, pr.y-18*s); ctx.lineTo(pr.x+8*s, pr.y-26*s); ctx.stroke();
   } else if (pr.k === 'column'){
-    const s = pr.s;
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath(); ctx.ellipse(pr.x+2, pr.y+1, 11*s, 3.6*s, 0, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#8e7d5f';
-    ctx.fillRect(pr.x-6*s, pr.y-30*s, 12*s, 30*s);
-    ctx.fillStyle = '#6a5c46';
-    ctx.fillRect(pr.x+1*s, pr.y-30*s, 5*s, 30*s);
-    ctx.fillStyle = '#a2916f';
-    ctx.fillRect(pr.x-9*s, pr.y-34*s, 18*s, 6*s);
+    const s = pr.s, hw = 6.5*s, hh = 34*s;
+    ctx.fillStyle = 'rgba(0,0,0,0.30)';
+    ctx.beginPath(); ctx.ellipse(pr.x+2, pr.y+1, hw*1.8, 4*s, 0, 0, Math.PI*2); ctx.fill();
+    // قاعدة بدرجتين
+    ctx.fillStyle = '#6f6148';
+    ctx.fillRect(pr.x-hw*1.5, pr.y-5*s, hw*3, 5*s);
+    ctx.fillStyle = '#9a8a68';
+    ctx.fillRect(pr.x-hw*1.2, pr.y-8.5*s, hw*2.4, 4*s);
+    // بدن العمود: لمعة شمال وظل يمين
+    ctx.fillStyle = '#8b7a5c';
+    ctx.fillRect(pr.x-hw, pr.y-hh, hw*2, hh-8*s);
+    ctx.fillStyle = '#a6956f';
+    ctx.fillRect(pr.x-hw, pr.y-hh, hw*0.9, hh-8*s);
+    ctx.fillStyle = '#655840';
+    ctx.fillRect(pr.x+hw*0.25, pr.y-hh, hw*0.75, hh-8*s);
+    // خدد رأسية
+    ctx.strokeStyle = 'rgba(58,48,32,0.35)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pr.x-hw*0.25, pr.y-hh+4*s); ctx.lineTo(pr.x-hw*0.25, pr.y-9*s);
+    ctx.moveTo(pr.x+hw*0.45, pr.y-hh+4*s); ctx.lineTo(pr.x+hw*0.45, pr.y-9*s);
+    ctx.stroke();
+    // تاج: رقبة + بلاطة
+    ctx.fillStyle = '#9c8b66';
+    ctx.fillRect(pr.x-hw*1.15, pr.y-hh-2*s, hw*2.3, 3.5*s);
+    ctx.fillStyle = '#b3a17a';
+    ctx.fillRect(pr.x-hw*1.45, pr.y-hh-7*s, hw*2.9, 5.4*s);
     ctx.fillStyle = '#c9a25e';
-    ctx.fillRect(pr.x-6*s, pr.y-22*s, 12*s, 2.5*s);
+    ctx.fillRect(pr.x-hw*1.45, pr.y-hh-7*s, hw*2.9, 1.4*s);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(pr.x-hw*1.45, pr.y-hh-1.8*s, hw*2.9, 1.8*s);
+  } else if (pr.k === 'stump'){
+    // عمود مكسور
+    const s = pr.s, hw = 6.5*s, hh = (13 + hash2(pr.x|0, pr.y|0)*9)*s;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(pr.x+2, pr.y+1, hw*1.7, 3.6*s, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#6f6148';
+    ctx.fillRect(pr.x-hw*1.4, pr.y-4.5*s, hw*2.8, 4.5*s);
+    ctx.fillStyle = '#8b7a5c';
+    ctx.beginPath();
+    ctx.moveTo(pr.x-hw, pr.y-4*s);
+    ctx.lineTo(pr.x-hw, pr.y-hh);
+    ctx.lineTo(pr.x-hw*0.2, pr.y-hh-4*s);
+    ctx.lineTo(pr.x+hw*0.5, pr.y-hh+1*s);
+    ctx.lineTo(pr.x+hw, pr.y-hh-3*s);
+    ctx.lineTo(pr.x+hw, pr.y-4*s);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#a6956f';
+    ctx.fillRect(pr.x-hw, pr.y-hh, hw*0.8, hh-4*s);
+    ctx.fillStyle = '#655840';
+    ctx.fillRect(pr.x+hw*0.35, pr.y-hh, hw*0.65, hh-4*s);
+  } else if (pr.k === 'drum'){
+    // جزء عمود واقع على الأرض
+    const s = pr.s, r = 7*s, len = 20*s;
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
+    ctx.beginPath(); ctx.ellipse(pr.x+3, pr.y+2, len*0.6, r*0.55, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#8b7a5c';
+    ctx.beginPath();
+    ctx.moveTo(pr.x-len*0.5, pr.y);
+    ctx.lineTo(pr.x-len*0.42, pr.y-r*0.85);
+    ctx.lineTo(pr.x+len*0.5, pr.y-r*0.6);
+    ctx.lineTo(pr.x+len*0.5, pr.y+r*0.1);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#a6956f';
+    ctx.beginPath(); ctx.ellipse(pr.x-len*0.46, pr.y-r*0.45, r*0.35, r*0.6, 0.2, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(58,48,32,0.4)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(pr.x-len*0.1, pr.y-r*0.78); ctx.lineTo(pr.x-len*0.1, pr.y-r*0.05); ctx.stroke();
   } else if (pr.k === 'throne'){
     const s = pr.s;
     ctx.fillStyle = 'rgba(224,164,75,'+(0.16+0.08*Math.sin(G.t*1.6))+')';
     ctx.beginPath(); ctx.arc(pr.x, pr.y-26*s, 46*s, 0, Math.PI*2); ctx.fill();
+    // دِكّة بثلاث درجات
+    for (let k=3;k>=1;k--){
+      const w = 54*s + k*15*s, y = pr.y + 6*s + k*7*s;
+      ctx.fillStyle = k===1 ? '#8d7a58' : (k===2 ? '#7d6b4c' : '#6d5c41');
+      ctx.fillRect(pr.x-w, y, w*2, 8*s);
+      ctx.fillStyle = 'rgba(255,240,205,0.10)';
+      ctx.fillRect(pr.x-w, y, w*2, 2*s);
+      ctx.fillStyle = 'rgba(0,0,0,0.26)';
+      ctx.fillRect(pr.x-w, y+8*s, w*2, 3*s);
+    }
     ctx.fillStyle = '#241a12';
     ctx.beginPath();
     ctx.moveTo(pr.x-34*s, pr.y+10*s);
