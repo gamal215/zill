@@ -41,9 +41,26 @@ const angDiff = (a,b) => { let d=(a-b)%(Math.PI*2); if(d>Math.PI)d-=Math.PI*2; i
 // فكل حاجة معتمدة على hash2 (النخل، العشب، الشوك، الشجر الميت، الحجر، الرُكام) كانت مش بتتولّد.
 function hash2(x,y){ let n = Math.imul(x,374761393) + Math.imul(y,668265263); n = Math.imul(n ^ (n>>>13), 1274126177); return ((n ^ (n>>>16)) >>> 0) / 4294967295; }
 const rnd = (a,b) => a + Math.random()*(b-a);
+// شمس واطية جاية من الشمال الغربي (فوق يسار): اتجاه الضوء وظلّه على الأرض
+const SUN = {x:-0.62, y:-0.78};
+const SHAD = {x:0.78, y:0.62};
+// حقل ارتفاع بطيء للكثبان — بيدّي الرمل تضاريس بدل لون مسطح
+function duneH(x, y){
+  return Math.sin(x*0.0027 + Math.sin(y*0.0018)*2.1) * 0.85
+       + Math.sin(y*0.0041 - x*0.0012) * 0.50
+       + Math.sin((x + y)*0.0071) * 0.28;
+}
+function groundShadow(x, y, rx, ry, a){
+  const al = a == null ? 0.26 : a;
+  ctx.fillStyle = 'rgba(26,13,5,' + (al*0.55).toFixed(3) + ')';
+  ctx.beginPath(); ctx.ellipse(x + SHAD.x*rx*1.15, y + 2.4, rx*1.62, ry*1.30, 0.30, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'rgba(26,13,5,' + al.toFixed(3) + ')';
+  ctx.beginPath(); ctx.ellipse(x + SHAD.x*rx*0.65, y + 1.4, rx*1.24, ry, 0.30, 0, Math.PI*2); ctx.fill();
+}
 
 /* ============================ العالم ============================ */
 let tiles = new Uint8Array(WT*HT);
+let hfBuf = new Float32Array(0);
 const tileAt = (tx,ty) => (tx<0||ty<0||tx>=WT||ty>=HT) ? T.WALL : tiles[ty*WT+tx];
 const setTile = (tx,ty,v) => { if(tx>=0&&ty>=0&&tx<WT&&ty<HT) tiles[ty*WT+tx]=v; };
 const pathX = ty => 31 + Math.sin(ty*0.115)*8 + Math.sin(ty*0.038)*6;
@@ -1036,7 +1053,20 @@ function resize(){
 function drawTerrain(){
   const x0 = Math.floor((G.cam.x - W/2)/TILE)-1, x1 = Math.ceil((G.cam.x + W/2)/TILE)+1;
   const y0 = Math.floor((G.cam.y - H/2)/TILE)-1, y1 = Math.ceil((G.cam.y + H/2)/TILE)+1;
-  // بقع لون ناعمة بتكسر تكرار البلاط
+  // حقل ارتفاع الكثبان: مرة واحدة للشبكة الظاهرة
+  const gw = x1-x0+3, gh = y1-y0+3;
+  if (hfBuf.length < gw*gh) hfBuf = new Float32Array(gw*gh);
+  const hf = hfBuf;
+  for (let j=0;j<gh;j++){
+    const wy = (y0+j-1)*TILE;
+    for (let i=0;i<gw;i++) hf[j*gw+i] = duneH((x0+i-1)*TILE, wy);
+  }
+  const hAt = (tx,ty) => {
+    const i = tx-x0+1, j = ty-y0+1;
+    if (i < 0 || j < 0 || i >= gw || j >= gh) return 0;
+    return hf[j*gw+i];
+  };
+  // بقع لون ناعمة بتكسر تكرار البلاط + حدّ الكثيب
   const bx0 = Math.floor(x0/3)-1, bx1 = Math.ceil(x1/3)+1;
   const by0 = Math.floor(y0/3)-1, by1 = Math.ceil(y1/3)+1;
   for (let py=by0; py<=by1; py++){
@@ -1046,11 +1076,25 @@ function drawTerrain(){
       const cx = (px2*3 + 1.5)*TILE, cy = (py*3 + 1.5)*TILE;
       const r = TILE*2.8;
       const dark = hh > 0.68;
+      const hue = hash2(px2*31 + 9, py*17 + 3);
       const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      gr.addColorStop(0, dark ? 'rgba(0,0,0,0.13)' : 'rgba(255,238,200,0.09)');
-      gr.addColorStop(1, dark ? 'rgba(0,0,0,0)' : 'rgba(255,238,200,0)');
+      if (dark){
+        gr.addColorStop(0, hue > 0.55 ? 'rgba(52,26,12,0.15)' : 'rgba(0,0,0,0.13)');
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+      } else {
+        gr.addColorStop(0, hue > 0.5 ? 'rgba(255,226,168,0.13)' : 'rgba(226,170,110,0.11)');
+        gr.addColorStop(1, 'rgba(255,238,200,0)');
+      }
       ctx.fillStyle = gr;
       ctx.fillRect(cx-r, cy-r, r*2, r*2);
+      if (dark) continue;
+      // خط الشمس على حدّ الكثيب، وخط ظل تحته
+      ctx.strokeStyle = 'rgba(255,234,186,'+(0.05 + 0.05*hh).toFixed(3)+')';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(cx, cy, r*0.50, Math.PI*1.02, Math.PI*1.72); ctx.stroke();
+      ctx.strokeStyle = 'rgba(48,26,9,'+(0.06 + 0.05*hh).toFixed(3)+')';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx + 7, cy + 8, r*0.54, Math.PI*0.12, Math.PI*0.78); ctx.stroke();
     }
   }
   for (let ty=y0; ty<=y1; ty++){
@@ -1060,8 +1104,7 @@ function drawTerrain(){
       const h = hash2(tx,ty);
       const px = tx*TILE, py = ty*TILE;
       let col;
-      if (t === T.PATH || t === T.WATER) col = z.ground[h < 0.34 ? 0 : (h < 0.68 ? 1 : 2)];
-      else if (t === T.ROCK) col = z.dark;
+      if (t === T.ROCK) col = z.dark;
       else if (t === T.WALL) col = '#5a4a37';
       else col = z.ground[h < 0.34 ? 0 : (h < 0.68 ? 1 : 2)];
       ctx.fillStyle = col;
@@ -1080,15 +1123,45 @@ function drawTerrain(){
           ctx.beginPath(); ctx.ellipse(px+8+h*22, py+9+h*14, s1, s1*0.7, 0, 0, Math.PI*2); ctx.fill();
           ctx.beginPath(); ctx.ellipse(px+24-h*9, py+26-h*8, s1*0.7, s1*0.5, 0, 0, Math.PI*2); ctx.fill();
         }
-        if (h > 0.42){
-          ctx.strokeStyle = t===T.ASH ? 'rgba(0,0,0,0.22)' : 'rgba(255,228,175,0.15)';
-          ctx.lineWidth = 2;
+        if ((tx & 1) === 0 && (ty & 1) === 0 && h > 0.34){
+          // خطوط الريح: حدّ مضيء فوقه ظل، فبيبان محفور في الرمل
+          const oy = py + 6 + hash2(ty,tx)*30;
+          const bend = (hash2(tx+11,ty+7)-0.5)*18;
+          const len = 44 + hash2(tx+3,ty+5)*38;
+          ctx.strokeStyle = t===T.ASH ? 'rgba(0,0,0,0.20)' : 'rgba(58,33,11,0.16)';
+          ctx.lineWidth = 2.8;
           ctx.beginPath();
-          const oy = py + 10 + hash2(ty,tx)*22;
-          ctx.moveTo(px+3, oy);
-          ctx.quadraticCurveTo(px+20, oy-5, px+37, oy+2);
+          ctx.moveTo(px+2, oy+2.6);
+          ctx.quadraticCurveTo(px+len*0.5, oy+bend+2.6, px+len, oy+3.4);
+          ctx.stroke();
+          ctx.strokeStyle = t===T.ASH ? 'rgba(255,214,170,0.11)' : 'rgba(255,242,204,0.26)';
+          ctx.lineWidth = 1.7;
+          ctx.beginPath();
+          ctx.moveTo(px+2, oy);
+          ctx.quadraticCurveTo(px+len*0.5, oy+bend, px+len, oy+0.8);
           ctx.stroke();
         }
+      }
+      if ((t === T.SAND || t === T.ASH) && h > 0.90){
+        // شجيرات ناشفة وحصى — حشو بصري على الرمل، من غير تصادم
+        const gx = px + 8 + hash2(tx+17,ty+3)*24;
+        const gy = py + 10 + hash2(tx+5,ty+19)*22;
+        const sc = 0.7 + hash2(tx+23,ty+11)*0.7;
+        ctx.fillStyle = 'rgba(28,14,4,0.20)';
+        ctx.beginPath(); ctx.ellipse(gx + 3*sc, gy + 1.5, 7*sc, 2.4*sc, 0.25, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = t===T.ASH ? 'rgba(120,96,70,0.55)' : 'rgba(140,110,58,0.60)';
+        ctx.lineWidth = 1.5*sc;
+        ctx.lineCap = 'round';
+        for (let b=0;b<4;b++){
+          const a = -1.9 + b*0.42 + hash2(tx+b,ty)*0.2;
+          ctx.beginPath();
+          ctx.moveTo(gx, gy);
+          ctx.quadraticCurveTo(gx + Math.cos(a)*4*sc, gy + Math.sin(a)*6*sc,
+                               gx + Math.cos(a)*7*sc, gy + Math.sin(a)*9*sc);
+          ctx.stroke();
+        }
+        ctx.fillStyle = t===T.ASH ? 'rgba(96,76,58,0.55)' : 'rgba(126,96,58,0.55)';
+        ctx.beginPath(); ctx.ellipse(gx - 9*sc, gy + 2, 3.2*sc, 2.2*sc, 0.4, 0, Math.PI*2); ctx.fill();
       }
       if (t === T.PLAZA){
         // بلاط حَجَر الشمس: لحام أعوجّ بدل شبكة مسطرة
@@ -1127,6 +1200,40 @@ function drawTerrain(){
           ctx.fillStyle = 'rgba(0,0,0,0.12)';
           ctx.fillRect(px+8+h*14, py+9, 5, TILE-18);
         }
+      }
+    }
+  }
+  // تظليل الكثبان: تدرّجات ناعمة على شبكة خشنة، من غير حدود بلاط
+  for (let ty=y0; ty<=y1; ty+=2){
+    for (let tx=x0; tx<=x1; tx+=2){
+      const sxv = hAt(tx+2,ty) - hAt(tx-2,ty);
+      const syv = hAt(tx,ty+2) - hAt(tx,ty-2);
+      const lit = sxv*SUN.x + syv*SUN.y;   // إيجابي = مايل ناحية الشمس
+      const cx = (tx+1)*TILE, cy = (ty+1)*TILE, r = TILE*3.2;
+      if (Math.abs(lit) > 0.02){
+        const a = Math.min(0.30, Math.abs(lit)*0.85);
+        const col = lit > 0 ? '255,244,212' : '40,19,6';
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+        g.addColorStop(0, 'rgba('+col+','+a.toFixed(3)+')');
+        g.addColorStop(1, 'rgba('+col+',0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(cx-r, cy-r, r*2, r*2);
+      }
+      // حدّ الكثيب: قمة عالية = خط ضوء، وبعده ظل
+      const hc = hAt(tx,ty);
+      if (hc > 0.62 && hc > hAt(tx-2,ty) && hc > hAt(tx+2,ty) && hc > hAt(tx,ty-2) && hc > hAt(tx,ty+2)){
+        ctx.strokeStyle = 'rgba(255,246,214,0.13)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cx - TILE*1.6, cy - TILE*0.9);
+        ctx.quadraticCurveTo(cx, cy - TILE*1.35, cx + TILE*1.6, cy - TILE*0.7);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(38,18,6,0.13)';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(cx - TILE*1.5, cy + TILE*0.55);
+        ctx.quadraticCurveTo(cx, cy + TILE*0.95, cx + TILE*1.5, cy + TILE*0.75);
+        ctx.stroke();
       }
     }
   }
@@ -1197,8 +1304,12 @@ function drawRoads(){
     const z = seg.z;
     const p2 = new Path2D();
     seg.pts.forEach((p,i) => i ? p2.lineTo(p[0],p[1]) : p2.moveTo(p[0],p[1]));
-    ctx.strokeStyle = 'rgba(52,34,16,0.30)';
-    ctx.lineWidth = seg.w + 10;
+    // كتف رملي مضيء حوالين الطريق، بعدها حدّ غامق ناعم
+    ctx.strokeStyle = 'rgba(255,240,200,0.11)';
+    ctx.lineWidth = seg.w + 20;
+    ctx.stroke(p2);
+    ctx.strokeStyle = 'rgba(52,34,16,0.24)';
+    ctx.lineWidth = seg.w + 9;
     ctx.stroke(p2);
     ctx.strokeStyle = z.path[0];
     ctx.lineWidth = seg.w;
@@ -1208,6 +1319,13 @@ function drawRoads(){
     ctx.globalAlpha = 0.55;
     ctx.stroke(p2);
     ctx.globalAlpha = 1;
+    // آثار عجل وعربات على الطريق
+    ctx.strokeStyle = 'rgba(74,46,20,0.13)';
+    ctx.lineWidth = 2.4;
+    ctx.stroke(p2);
+    ctx.strokeStyle = 'rgba(255,246,214,0.10)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke(p2);
   });
   clearings.forEach(c => {
     const z = zoneAt(c.ty);
@@ -1249,8 +1367,11 @@ function drawFighter(x, y, o){
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  ctx.fillStyle = 'rgba(0,0,0,0.34)';
-  ctx.beginPath(); ctx.ellipse(x, y+2, 12*s, 4.4*s, 0, 0, Math.PI*2); ctx.fill();
+  // ظل ممتد في اتجاه الشمس — بيدّي عمق تحت الرجلين
+  ctx.fillStyle = 'rgba(24,12,4,0.18)';
+  ctx.beginPath(); ctx.ellipse(x + SHAD.x*15*s, y + 3.6*s, 17*s, 5.4*s, 0.32, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'rgba(24,12,4,0.36)';
+  ctx.beginPath(); ctx.ellipse(x + SHAD.x*4*s, y + 2, 11.4*s, 4.1*s, 0.32, 0, Math.PI*2); ctx.fill();
 
   if (o.cape){
     ctx.fillStyle = o.cape;
@@ -1284,28 +1405,84 @@ function drawFighter(x, y, o){
   ctx.closePath();
   ctx.fillStyle = body; ctx.fill();
   ctx.strokeStyle = ink; ctx.lineWidth = 2.2*s; ctx.stroke();
+  if (!o.flash){
+    // نور جانبي على الكتف الشمال وظل على اليمين
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x - 7*s + dx, y0 - 12.5*s);
+    ctx.lineTo(x + 7*s + dx, y0 - 12.5*s);
+    ctx.lineTo(x + 8.4*s + dx*1.7, y0 - 1.5*s);
+    ctx.quadraticCurveTo(x + dx*1.7, y0 + 2.6*s, x - 8.4*s + dx*1.7, y0 - 1.5*s);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,240,200,0.17)';
+    ctx.beginPath();
+    ctx.moveTo(x - 10*s + dx, y0 - 14*s);
+    ctx.lineTo(x - 2.2*s + dx, y0 - 14*s);
+    ctx.lineTo(x - 1.2*s + dx, y0 + 4*s);
+    ctx.lineTo(x - 11*s + dx, y0 + 4*s);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(34,16,5,0.15)';
+    ctx.beginPath();
+    ctx.moveTo(x + 3.2*s + dx, y0 - 14*s);
+    ctx.lineTo(x + 10*s + dx, y0 - 14*s);
+    ctx.lineTo(x + 11*s + dx, y0 + 4*s);
+    ctx.lineTo(x + 2*s + dx, y0 + 4*s);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
 
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x - 7*s + dx, y0 - 12.5*s);
+  ctx.lineTo(x + 7*s + dx, y0 - 12.5*s);
+  ctx.lineTo(x + 8.4*s + dx*1.7, y0 - 1.5*s);
+  ctx.quadraticCurveTo(x + dx*1.7, y0 + 2.6*s, x - 8.4*s + dx*1.7, y0 - 1.5*s);
+  ctx.closePath();
+  ctx.clip();
   ctx.fillStyle = accent;
-  ctx.fillRect(x - 6.8*s + dx, y0 - 8.4*s, 13.6*s, 2.8*s);
+  ctx.beginPath();
+  ctx.moveTo(x - 10*s + dx, y0 - 3.4*s);
+  ctx.lineTo(x + 10*s + dx, y0 - 11.4*s);
+  ctx.lineTo(x + 10*s + dx, y0 - 8.2*s);
+  ctx.lineTo(x - 10*s + dx, y0 - 0.2*s);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
   ctx.beginPath();
   ctx.ellipse(x + dx*1.4, y0 - 12.2*s, 7.4*s, 2.6*s, 0, 0, Math.PI*2);
   ctx.fill();
 
-  const headX = x + dx*1.9, headY = y0 - 18.5*s;
-  ctx.fillStyle = o.flash ? '#fff' : (o.skin || '#3a2a1c');
-  ctx.beginPath(); ctx.arc(headX, headY, 5.4*s, 0, Math.PI*2); ctx.fill();
+  const headX = x + dx*1.9, headY = y0 - 19.4*s;
+  ctx.fillStyle = o.flash ? '#fff' : (o.skin || '#5c3d26');
+  ctx.beginPath(); ctx.arc(headX, headY, 4.9*s, 0, Math.PI*2); ctx.fill();
   ctx.strokeStyle = ink; ctx.lineWidth = 1.9*s; ctx.stroke();
+  if (!o.flash){
+    // ضوء على نص الوش الشمال
+    ctx.fillStyle = 'rgba(255,236,196,0.22)';
+    ctx.beginPath();
+    ctx.arc(headX - 1.5*s, headY - 0.6*s, 4.2*s, Math.PI*0.82, Math.PI*1.68);
+    ctx.fill();
+  }
   const helm = o.helm || 'wrap';
   ctx.fillStyle = accent;
   ctx.strokeStyle = ink; ctx.lineWidth = 1.7*s;
   if (helm === 'point'){
     ctx.beginPath();
     ctx.moveTo(headX-6.4*s, headY-1.2*s);
-    ctx.lineTo(headX-2.6*s, headY-10.5*s);
-    ctx.lineTo(headX+1.2*s, headY-16.5*s);
-    ctx.lineTo(headX+3.8*s, headY-9.8*s);
+    ctx.lineTo(headX-2.6*s, headY-9.6*s);
+    ctx.lineTo(headX+1.2*s, headY-14.2*s);
+    ctx.lineTo(headX+3.8*s, headY-9.0*s);
     ctx.lineTo(headX+6.4*s, headY-1.2*s);
     ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (!o.flash){
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = 'rgba(255,246,214,0.30)';
+      ctx.beginPath();
+      ctx.moveTo(headX-7*s, headY-16*s); ctx.lineTo(headX+0.4*s, headY-16*s);
+      ctx.lineTo(headX+0.4*s, headY+2*s); ctx.lineTo(headX-7*s, headY+2*s);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
   } else if (helm === 'hood'){
     ctx.beginPath();
     ctx.moveTo(headX-7*s, headY+1.8*s);
@@ -1315,7 +1492,7 @@ function drawFighter(x, y, o){
     ctx.closePath(); ctx.fill(); ctx.stroke();
   } else if (helm === 'horned'){
     ctx.beginPath();
-    ctx.ellipse(headX, headY-2.6*s, 6.6*s, 3.4*s, 0, 0, Math.PI*2);
+    ctx.ellipse(headX, headY-2.9*s, 5.9*s, 2.9*s, 0, 0, Math.PI*2);
     ctx.fill(); ctx.stroke();
     ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 2.2*s;
     ctx.beginPath();
@@ -1326,7 +1503,7 @@ function drawFighter(x, y, o){
     ctx.stroke();
   } else if (helm === 'crest'){
     ctx.beginPath();
-    ctx.ellipse(headX, headY-2.6*s, 6.6*s, 3.4*s, 0, 0, Math.PI*2);
+    ctx.ellipse(headX, headY-2.9*s, 5.9*s, 2.9*s, 0, 0, Math.PI*2);
     ctx.fill(); ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(headX-1.6*s, headY-4.4*s);
@@ -1335,15 +1512,15 @@ function drawFighter(x, y, o){
     ctx.closePath(); ctx.fill(); ctx.stroke();
   } else {
     ctx.beginPath();
-    ctx.ellipse(headX, headY - 2.6*s, 6.6*s, 3.4*s, 0, 0, Math.PI*2);
+    ctx.ellipse(headX, headY - 2.9*s, 5.9*s, 2.9*s, 0, 0, Math.PI*2);
     ctx.fill(); ctx.stroke();
   }
   if (o.plume){
     ctx.fillStyle = o.plumeCol || '#f2e6c0';
     ctx.beginPath();
-    ctx.moveTo(headX+0.4*s, headY-8.6*s);
-    ctx.quadraticCurveTo(headX-4.4*s, headY-16*s, headX+0.6*s, headY-19.4*s);
-    ctx.quadraticCurveTo(headX+4.2*s, headY-14*s, headX+2.6*s, headY-8.6*s);
+    ctx.moveTo(headX+0.4*s, headY-7.4*s);
+    ctx.quadraticCurveTo(headX-3.4*s, headY-12.4*s, headX+0.6*s, headY-15*s);
+    ctx.quadraticCurveTo(headX+3.4*s, headY-11.4*s, headX+2.2*s, headY-7.4*s);
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = ink; ctx.lineWidth = 1.2*s; ctx.stroke();
   }
@@ -1354,7 +1531,7 @@ function drawFighter(x, y, o){
     ctx.fill();
   }
 
-  const armA = face + (swing !== 0 ? lerp(-1.45, 1.35, swing) : 0.3);
+  const armA = face + (swing !== 0 ? lerp(-1.45, 1.35, swing) : 1.15);
   const hx = x + Math.cos(armA)*8.5*s, hy = y0 - 11.5*s + Math.sin(armA)*7*s;
   ctx.save();
   ctx.translate(hx, hy);
@@ -1401,8 +1578,8 @@ function drawFighter(x, y, o){
     ctx.fillStyle = metal;
     ctx.beginPath();
     ctx.moveTo(4*s,-2.6*s);
-    ctx.quadraticCurveTo(17*s,-6.4*s, 25*s,-1.6*s);
-    ctx.quadraticCurveTo(17*s,-1*s, 4*s,2.6*s);
+    ctx.quadraticCurveTo(14*s,-5.8*s, 21*s,-1.6*s);
+    ctx.quadraticCurveTo(14*s,-1*s, 4*s,2.6*s);
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = ink; ctx.lineWidth = 1.5*s; ctx.stroke();
   }
@@ -2139,6 +2316,7 @@ function drawProp(pr){
 
 function drawBrazier(b){
   ctx.save();
+  groundShadow(b.x, b.y, 10, 3.6, 0.22);
   ctx.strokeStyle = '#241a12'; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.moveTo(b.x-7,b.y); ctx.lineTo(b.x,b.y-14); ctx.lineTo(b.x+7,b.y); ctx.stroke();
   ctx.fillStyle = '#3a2c1e';
@@ -2161,6 +2339,7 @@ function drawBrazier(b){
 function drawBanner(b){
   const z = ZONES[b.z];
   ctx.save();
+  groundShadow(b.x, b.y, 7, 3, 0.18);
   ctx.strokeStyle = '#241a12'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x, b.y-52); ctx.stroke();
   const sway = Math.sin(G.t*1.6 + b.z)*3;
@@ -2242,7 +2421,7 @@ function drawWorldEntities(){
       drawFighter(p.x, p.y, {
         face:p.face, step:p.step, moving:p.moving, swing,
         colour:'#f8ebcd', accent:'#ffcf6b', ink:'#1b1208', cape:'#b8391c',
-        weapon:'sword', size:1.45, flash:p.hitFlash>0,
+        skin:'#e6b489', weapon:'sword', size:1.5, flash:p.hitFlash>0,
         plume:true, plumeCol:'#ffcf6b',
         alpha: p.dead ? 0.45 : (p.invuln > 0 && Math.floor(G.t*18)%2 ? 0.6 : 1),
         slashCol:'rgba(255,246,214,0.95)'
@@ -2336,7 +2515,19 @@ function drawLighting(){
     ctx.fillRect(sx-r, sy-r, r*2, r*2);
   });
   ctx.restore();
-  ctx.fillStyle = 'rgba(255,176,96,0.045)';
+  // ضوء رئيسي من فوق الشمال، وظل بارد تحت اليمين
+  const keyG = ctx.createLinearGradient(0, 0, W*0.9, H);
+  keyG.addColorStop(0,    'rgba(255,198,132,0.09)');
+  keyG.addColorStop(0.45, 'rgba(255,164,92,0.02)');
+  keyG.addColorStop(1,    'rgba(24,12,26,0.26)');
+  ctx.fillStyle = keyG;
+  ctx.fillRect(0,0,W,H);
+  // وهج الشمس من فوق يسار
+  const sg = ctx.createRadialGradient(W*0.08, -H*0.05, 0, W*0.08, -H*0.05, Math.max(W,H)*0.9);
+  sg.addColorStop(0,'rgba(255,214,150,0.10)');
+  sg.addColorStop(0.5,'rgba(255,172,92,0.03)');
+  sg.addColorStop(1,'rgba(255,150,70,0)');
+  ctx.fillStyle = sg;
   ctx.fillRect(0,0,W,H);
   const vg = ctx.createRadialGradient(W/2,H*0.45,Math.min(W,H)*0.25,W/2,H*0.5,Math.max(W,H)*0.75);
   vg.addColorStop(0,'rgba(0,0,0,0)');
