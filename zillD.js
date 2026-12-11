@@ -362,6 +362,7 @@ function fortify(id){
   }
   if (id === 'barracks'){ WAR.spawnT = 0.5; }
   SFX.buy();
+  saveRun();
   floatText(G.player.x, G.player.y-46, u.name + ' ↑', '#9fe0a0');
   syncWarHud(true);
 }
@@ -375,6 +376,7 @@ function repairCamp(){
   c.hp = c.maxHp * 0.6;
   WAR.spawnT = 1.5;
   SFX.buy();
+  saveRun();
   warLog('المعسكر اترمّم', 'good');
   syncWarHud(true);
 }
@@ -1087,6 +1089,50 @@ function dragonFire(){
   toast('نار التنين');
 }
 
+/* ============================ الحفظ ============================ */
+const SAVE_KEY = 'zill.save.v1';
+function saveRun(){
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      coins: G.coins|0, upg: G.upg, cp: G.cp|0, kills: G.kills|0, t: Math.round(G.t||0)
+    }));
+  } catch(e){}
+}
+function loadSave(){
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (s && typeof s.cp === 'number') return s;
+  } catch(e){}
+  return null;
+}
+function clearSave(){ try { localStorage.removeItem(SAVE_KEY); } catch(e){} }
+
+function applyUpgrades(){
+  const p = G.player;
+  p.maxHp = 120 + (G.upg.hp||0)*25;
+  p.hp = p.maxHp;
+  p.spd = 172 * (1 + (G.upg.spd||0)*0.07);
+}
+
+function placeAtRegion(cp){
+  const z = ZONES[cp];
+  if (!z) return;
+  const ty = Math.min(HT-7, z.y1 - 3);
+  G.player.x = pathX(ty)*TILE+20; G.player.y = ty*TILE;
+  G.cam.x = G.player.x; G.cam.y = G.player.y;
+  G.zone = null;
+  // نبعد الجند اللي واقفين على نقطة الرجوع
+  G.enemies.forEach(e => {
+    if (e.dead) return;
+    const dx = e.x-G.player.x, dy = e.y-G.player.y, d = Math.hypot(dx,dy)||1;
+    if (d >= 130) return;
+    const nx = G.player.x + dx/d*175, ny = G.player.y + dy/d*175;
+    if (solidAt(nx,ny)) return;
+    e.x = nx; e.y = ny; e.home.x = nx; e.home.y = ny; e.aggro = 0;
+  });
+  G.player.invuln = 2.5;
+}
+
 /* ============================ الحالة ============================ */
 function startGame(){
   arenaMode = false;              // كان بيفضل شغال بعد موتة في قاع التنين
@@ -1100,6 +1146,7 @@ function startGame(){
   G.coins = 0; G.pickups = []; G.upg = {atk:0, hp:0, spd:0}; shopShown = false;
   document.getElementById('shop').classList.remove('on');
   G.parts = []; G.texts = []; G.proj = []; G.shake = 0; G.flash = 0; G.t = 0;
+  clearSave();
   G.cam.x = G.player.x; G.cam.y = G.player.y;
   document.getElementById('title').classList.add('hidden');
   document.getElementById('dead').classList.add('hidden');
@@ -1114,27 +1161,30 @@ function startGame(){
 function retryRun(){
   const coins = G.coins, upg = Object.assign({}, G.upg), cp = G.cp || 0;
   startGame();
+  G.coins = coins; G.upg = upg;
+  applyUpgrades();
   if (cp > 0){
-    G.coins = coins; G.upg = upg;
-    const z = ZONES[cp];
-    const ty = Math.min(HT-7, z.y1 - 3);
-    G.player.x = pathX(ty)*TILE+20; G.player.y = ty*TILE;
-    G.player.hp = G.player.maxHp;
-    G.player.invuln = 2.5;          // فرصة يلم نفسه قبل ما الجند يهجموا
-    G.cam.x = G.player.x; G.cam.y = G.player.y;
-    G.zone = null;
-    // نبعد الجند اللي واقفين على نقطة الرجوع
-    G.enemies.forEach(e => {
-      if (e.dead) return;
-      const dx = e.x-G.player.x, dy = e.y-G.player.y, d = Math.hypot(dx,dy)||1;
-      if (d >= 130) return;
-      const nx = G.player.x + dx/d*175, ny = G.player.y + dy/d*175;
-      if (solidAt(nx,ny)) return;
-      e.x = nx; e.y = ny; e.home.x = nx; e.home.y = ny; e.aggro = 0;
-    });
+    placeAtRegion(cp);
     syncHud(true);
-    floatText(G.player.x, G.player.y-40, z.name, '#ffd97a');
+    floatText(G.player.x, G.player.y-40, ZONES[cp].name, '#ffd97a');
   }
+  saveRun();
+}
+
+function resumeRun(){
+  const s = loadSave();
+  startGame();
+  if (!s) return;
+  G.coins = s.coins|0;
+  G.upg = Object.assign({atk:0,hp:0,spd:0}, s.upg||{});
+  G.cp = s.cp|0;
+  applyUpgrades();
+  if (G.cp > 0){
+    placeAtRegion(G.cp);
+    floatText(G.player.x, G.player.y-40, ZONES[G.cp].name, '#ffd97a');
+  }
+  syncHud(true);
+  saveRun();
 }
 
 function die(){
@@ -1146,10 +1196,12 @@ function die(){
     'وصلت لـ' + (G.zone ? G.zone.name : 'الطريق') + ' وسقطت. ' + killed + ' من جند البيوت سقطوا قبلك.'
     + (G.cp > 0 ? ' هترجع من أول ' + back.name + ' بدهبك وتطويرك.' : '');
   document.getElementById('dead').classList.remove('hidden');
+  saveRun();
 }
 
 function win(){
   G.state = 'win';
+  clearSave();
   SFX.win();
   setTimeout(() => {
     document.getElementById('winTxt').textContent = G.arena
@@ -1181,6 +1233,16 @@ function init(){
   document.getElementById('startBtn').addEventListener('click', startGame);
   document.getElementById('retryBtn').addEventListener('click', retryRun);
   document.getElementById('freshBtn').addEventListener('click', startGame);
+  const rb = document.getElementById('resumeBtn');
+  if (rb){
+    const sv = loadSave();
+    if (sv && (sv.cp > 0 || sv.coins > 0)){
+      const where = document.getElementById('resumeWhere');
+      if (where) where.textContent = ZONES[sv.cp||0].name;
+      rb.classList.remove('hidden');
+      rb.addEventListener('click', resumeRun);
+    }
+  }
   document.getElementById('againBtn').addEventListener('click', startGame);
   document.getElementById('boardBtn').addEventListener('click', () => { location.href = 'board.html'; });
   ['atk','hp','spd'].forEach(id => {

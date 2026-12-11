@@ -403,6 +403,7 @@ function buyUpgrade(id){
   if (id === 'hp'){ p.maxHp += 25; p.hp = Math.min(p.maxHp, p.hp + 25); }
   if (id === 'spd'){ p.spd = 172 * (1 + G.upg.spd*0.07); }
   SFX.buy();
+  saveRun();
   floatText(p.x, p.y-46, u.name + ' ↑', '#9fe0a0');
   syncHud(true);
 }
@@ -743,7 +744,7 @@ function update(dt){
   if (!G.zone || G.zone.id !== z.id){
     G.zone = z;
     const zi = ZONES.indexOf(z);
-    if (zi > (G.cp || 0)) G.cp = zi;
+    if (zi > (G.cp || 0)){ G.cp = zi; saveRun(); }
     toast(z.name + '<small>' + z.house + '</small>');
   }
   syncHud();
