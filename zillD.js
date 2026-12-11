@@ -460,8 +460,15 @@ function buildLifeWorld(){
         moving:false, robe: i%2 ? '#8a6a44' : '#6d5a3e', flee:0, t: rnd(0,3)
       });
     }
+    const huts = [];
+    for (let k=0;k<4;k++){
+      const a = (k/4)*Math.PI*2 + 0.9;
+      const hx = spot.x + Math.cos(a)*rnd(78,104), hy = spot.y + Math.sin(a)*rnd(52,74);
+      if (solidAt(hx, hy)) continue;
+      huts.push({x:hx, y:hy, s:rnd(0.92,1.14), rot:rnd(-0.06,0.06)});
+    }
     LIFE.villages.push({
-      x:spot.x, y:spot.y, z, name, people, thanked:false,
+      x:spot.x, y:spot.y, z, name, people, huts, thanked:false,
       elder:{ x: spot.x - 26, y: spot.y + 26, face: 0, step: 0,
               name: ['الشيخ مبروك','الحاجّة زينب','الشيخ عِوَض'][LIFE.villages.length % 3] }
     });
@@ -665,115 +672,188 @@ function drawSheep(s){
 
 function drawDragonSky(d){
   const alt = d.alt;
-  const bx = d.x, by = d.y - alt*34;
-  const s = 1.02 + alt*0.38;
+  const bx = d.x, by = d.y - alt*40;
+  const s = 1.15 + alt*0.45;
   ctx.save();
-  ctx.fillStyle = 'rgba(20,10,4,' + (0.34 - alt*0.16).toFixed(2) + ')';
-  ctx.beginPath(); ctx.ellipse(d.x + SHAD.x*12, d.y + 3, 44*s, 14*s, 0.12, 0, Math.PI*2); ctx.fill();
+  // ظل على الأرض — بيقول إنه طاير فوقها
+  const sh = 1 - alt*0.35;
+  ctx.fillStyle = 'rgba(18,9,3,' + (0.10 + sh*0.26).toFixed(2) + ')';
+  ctx.beginPath();
+  ctx.ellipse(d.x + SHAD.x*16*sh, d.y + 4, 62*s*sh, 18*s*sh, 0.1, 0, Math.PI*2);
+  ctx.fill();
   if (d.dead){
     ctx.globalAlpha = Math.max(0, 1 - d.dieT/3);
-    ctx.translate(bx, by);
-    ctx.rotate(d.face + d.dieT*1.1);
+    ctx.translate(bx, by); ctx.rotate(d.face + d.dieT*0.9);
     ctx.fillStyle = '#2a1a12';
-    ctx.beginPath(); ctx.ellipse(0, 0, 30*s, 10*s, 0, 0, Math.PI*2); ctx.fill();
-    ctx.restore();
-    return;
+    ctx.beginPath(); ctx.ellipse(0, 0, 34*s, 10*s, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore(); return;
   }
   ctx.translate(bx, by);
   ctx.rotate(d.face);
   ctx.scale(s, s);
   const flap = Math.sin(d.flap);
-  const ink = d.hitFlash > 0 ? '#ffffff' : '#170f0b';
-  const skin = d.hitFlash > 0 ? '#fff8ea' : '#43281d';
-  const memb = d.hitFlash > 0 ? '#ffffff' : '#6b3a26';
-  const rim = d.hitFlash > 0 ? '#ffffff' : '#ffb066';
+  const ink = d.hitFlash > 0 ? '#ffffff' : '#150d09';
+  const skin = d.hitFlash > 0 ? '#fff8ea' : '#3b2216';
+  const skin2 = d.hitFlash > 0 ? '#ffffff' : '#5a3322';
+  const memb = d.hitFlash > 0 ? '#ffffff' : 'rgba(122,66,42,0.95)';
+  const memb2 = d.hitFlash > 0 ? '#ffffff' : 'rgba(84,44,28,0.95)';
+  const rim = d.hitFlash > 0 ? '#ffffff' : '#ffbe74';
 
+  // الأجنحة: غشاء بين صوابع واضحة
   [-1, 1].forEach(side => {
-    const span = 46 + flap*side*8;
+    const spread = 52 + flap*side*9;
+    const tipX = -6 - flap*3;
     ctx.save();
-    ctx.translate(2, side*4);
+    ctx.translate(6, side*4);
     ctx.beginPath();
-    ctx.moveTo(8, side*1);
-    ctx.quadraticCurveTo(12, side*span*0.5, 2, side*span);
-    ctx.lineTo(-8, side*span*0.82);
-    ctx.lineTo(-4, side*span*0.62);
-    ctx.lineTo(-14, side*span*0.44);
-    ctx.lineTo(-8, side*span*0.26);
-    ctx.lineTo(-14, 0);
+    ctx.moveTo(2, side*2);
+    ctx.quadraticCurveTo(10, side*spread*0.52, tipX, side*spread);
+    ctx.lineTo(-14, side*spread*0.66);
+    ctx.quadraticCurveTo(-9, side*spread*0.56, -12, side*spread*0.44);
+    ctx.lineTo(-20, side*spread*0.30);
+    ctx.quadraticCurveTo(-14, side*spread*0.20, -18, side*spread*0.10);
     ctx.closePath();
-    ctx.fillStyle = side < 0 ? '#37201a' : memb;
+    ctx.fillStyle = side < 0 ? memb2 : memb;
     ctx.fill();
-    ctx.strokeStyle = ink; ctx.lineWidth = 1.6; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,196,140,0.45)'; ctx.lineWidth = 1.1;
+    ctx.strokeStyle = ink; ctx.lineWidth = 1.7; ctx.stroke();
+    // صوابع الغشاء
+    ctx.strokeStyle = 'rgba(255,196,140,0.42)'; ctx.lineWidth = 1.15;
     ctx.beginPath();
-    ctx.moveTo(4, side*2); ctx.lineTo(2, side*span);
-    ctx.moveTo(4, side*2); ctx.lineTo(-8, side*span*0.82);
-    ctx.moveTo(4, side*2); ctx.lineTo(-14, side*span*0.44);
+    ctx.moveTo(2, side*2); ctx.lineTo(tipX, side*spread);
+    ctx.moveTo(2, side*2); ctx.lineTo(-14, side*spread*0.66);
+    ctx.moveTo(2, side*2); ctx.lineTo(-20, side*spread*0.30);
     ctx.stroke();
-    ctx.strokeStyle = rim; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(8, side*1); ctx.quadraticCurveTo(12, side*span*0.5, 2, side*span); ctx.stroke();
+    // حرف الجناح مولّع
+    ctx.strokeStyle = rim; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(2, side*2); ctx.quadraticCurveTo(10, side*spread*0.52, tipX, side*spread); ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.restore();
   });
 
+  // الجسم — أطول من إنه عالي
   ctx.fillStyle = skin;
-  ctx.beginPath(); ctx.ellipse(-2, 0, 20, 7.5, 0, 0, Math.PI*2); ctx.fill();
-  ctx.strokeStyle = ink; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(-8, 0, 22, 8, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = ink; ctx.lineWidth = 1.9; ctx.stroke();
+  // قشور على الضهر
+  ctx.fillStyle = skin2;
+  ctx.beginPath(); ctx.ellipse(-8, 0, 13, 4.6, 0, 0, Math.PI*2); ctx.fill();
 
+  // الذيل الطويل
+  ctx.fillStyle = skin;
   ctx.beginPath();
-  ctx.moveTo(-18, -3.2);
-  ctx.quadraticCurveTo(-30, -1, -42, 3);
-  ctx.quadraticCurveTo(-30, 3.2, -18, 3.2);
+  ctx.moveTo(-26, -5.4);
+  ctx.quadraticCurveTo(-44, -4, -60, 2.5);
+  ctx.quadraticCurveTo(-44, 4.2, -26, 5.4);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = ink; ctx.lineWidth = 1.7; ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-58, 2.5); ctx.lineTo(-70, -2); ctx.lineTo(-63, 7.5);
   ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-41, 3); ctx.lineTo(-50, -1); ctx.lineTo(-45, 6.5); ctx.closePath(); ctx.fill();
 
+  // رجلين بمخالب
+  ctx.strokeStyle = skin; ctx.lineWidth = 4; ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(14, -4);
-  ctx.quadraticCurveTo(22, -5, 26, -2);
-  ctx.lineTo(34, 0);
-  ctx.lineTo(26, 3);
-  ctx.quadraticCurveTo(20, 5, 14, 4);
+  ctx.moveTo(-2, -7); ctx.lineTo(-7, -15);
+  ctx.moveTo(-2, 7); ctx.lineTo(-7, 15);
+  ctx.stroke();
+  ctx.strokeStyle = '#e8d8b0'; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-7,-15); ctx.lineTo(-11,-17); ctx.moveTo(-7,-15); ctx.lineTo(-9,-19);
+  ctx.moveTo(-7,15); ctx.lineTo(-11,17); ctx.moveTo(-7,15); ctx.lineTo(-9,19);
+  ctx.stroke();
+
+  // الرقبة الطويلة والراس
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.moveTo(6, -7);
+  ctx.quadraticCurveTo(20, -10, 29, -6);
+  ctx.lineTo(33, -4.5);
+  ctx.lineTo(33, 4.5);
+  ctx.lineTo(29, 6);
+  ctx.quadraticCurveTo(20, 10, 6, 7);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.stroke();
+  // الخطم والفك
+  ctx.beginPath();
+  ctx.moveTo(31, -5.4);
+  ctx.lineTo(48, -2.2);
+  ctx.lineTo(50, 0);
+  ctx.lineTo(48, 2.2);
+  ctx.lineTo(31, 5.4);
   ctx.closePath(); ctx.fill(); ctx.stroke();
-
-  ctx.strokeStyle = '#e8d8b0'; ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(20,10,4,0.55)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(34, 1.4); ctx.lineTo(47, 1.6); ctx.stroke();
+  // قرون لورا
+  ctx.strokeStyle = '#e8d8b0'; ctx.lineWidth = 1.9; ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(24, -3); ctx.lineTo(21.5, -10);
-  ctx.moveTo(27.5, -2.4); ctx.lineTo(26, -9.5);
+  ctx.moveTo(31, -5); ctx.quadraticCurveTo(26, -15, 14, -18);
+  ctx.moveTo(31, 5); ctx.quadraticCurveTo(26, 15, 14, 18);
   ctx.stroke();
-  ctx.strokeStyle = skin; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(2, -6); ctx.lineTo(-2, -13);
-  ctx.moveTo(2, 6); ctx.lineTo(-2, 13);
-  ctx.stroke();
-  ctx.strokeStyle = '#e8d8b0'; ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.moveTo(-2,-13); ctx.lineTo(-6,-15); ctx.moveTo(-2,-13); ctx.lineTo(-5,-17);
-  ctx.moveTo(-2,13); ctx.lineTo(-6,15); ctx.moveTo(-2,13); ctx.lineTo(-5,17);
-  ctx.stroke();
+  // عين
   ctx.fillStyle = '#ffd27a';
-  ctx.beginPath(); ctx.arc(27, -1, 1.9, 0, Math.PI*2); ctx.fill();
-
-  ctx.strokeStyle = rim; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.moveTo(-14, -6); ctx.quadraticCurveTo(0, -9, 12, -5); ctx.stroke();
+  ctx.beginPath(); ctx.arc(34, -3.2, 2.3, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(34, 3.2, 2.3, 0, Math.PI*2); ctx.fill();
+  // لمعة على الضهر
+  ctx.strokeStyle = rim; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-20, -6.5); ctx.quadraticCurveTo(-4, -9.5, 10, -5.5); ctx.stroke();
   ctx.globalAlpha = 1;
 
   if (d.state === 'breathe'){
-    const g = ctx.createRadialGradient(40, 0, 1, 40, 0, 22);
-    g.addColorStop(0, 'rgba(255,240,180,0.9)');
-    g.addColorStop(0.5, 'rgba(255,150,60,0.55)');
+    const g = ctx.createRadialGradient(48, 0, 1, 48, 0, 26);
+    g.addColorStop(0, 'rgba(255,244,190,0.95)');
+    g.addColorStop(0.45, 'rgba(255,150,60,0.6)');
     g.addColorStop(1, 'rgba(226,80,30,0)');
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(40, 0, 22, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(48, 0, 26, 0, Math.PI*2); ctx.fill();
   }
   ctx.restore();
 
   if (d.hp < d.maxHp){
-    const w = 56*s;
+    const w = 62*s;
     ctx.fillStyle = 'rgba(10,6,4,0.6)';
-    ctx.fillRect(bx - w/2, by - 34*s, w, 3.4);
+    ctx.fillRect(bx - w/2, by - 40*s, w, 3.6);
     ctx.fillStyle = '#e07a4a';
-    ctx.fillRect(bx - w/2, by - 34*s, w*(d.hp/d.maxHp), 3.4);
+    ctx.fillRect(bx - w/2, by - 40*s, w*(d.hp/d.maxHp), 3.6);
   }
+}
+
+function drawHut(t){
+  const s = t.s, x = t.x, y = t.y;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(t.rot);
+  ctx.fillStyle = 'rgba(24,12,4,0.28)';
+  ctx.beginPath(); ctx.ellipse(SHAD.x*10, 2, 34*s, 10*s, 0.12, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#a8865c';
+  ctx.beginPath();
+  ctx.moveTo(-26*s, 0); ctx.lineTo(-26*s, -26*s);
+  ctx.lineTo(22*s, -30*s); ctx.lineTo(22*s, 0);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#2a1a0e'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = 'rgba(60,36,18,0.30)';
+  ctx.beginPath();
+  ctx.moveTo(6*s, 0); ctx.lineTo(6*s, -28.5*s); ctx.lineTo(22*s, -30*s); ctx.lineTo(22*s, 0);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#8a4a2a';
+  ctx.beginPath();
+  ctx.moveTo(-31*s, -26*s); ctx.lineTo(-2*s, -44*s); ctx.lineTo(27*s, -32*s); ctx.lineTo(-2*s, -30*s);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#2a1a0e'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,214,150,0.16)';
+  ctx.beginPath();
+  ctx.moveTo(-31*s, -26*s); ctx.lineTo(-2*s, -44*s); ctx.lineTo(2*s, -42*s); ctx.lineTo(-26*s, -25*s);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2a1608';
+  ctx.beginPath();
+  ctx.moveTo(-12*s, 0); ctx.lineTo(-12*s, -16*s);
+  ctx.quadraticCurveTo(-6*s, -21*s, 0, -16*s);
+  ctx.lineTo(0, 0);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#241608';
+  ctx.fillRect(9*s, -22*s, 8*s, 7*s);
+  ctx.strokeStyle = '#e8d8b0'; ctx.lineWidth = 1;
+  ctx.strokeRect(9*s, -22*s, 8*s, 7*s);
+  ctx.restore();
 }
 
 function drawNamedPerson(o, opt){
@@ -804,6 +884,7 @@ function pushLifeDraw(list, inView, wide){
   });
   LIFE.villages.forEach(v => {
     if (!inView(v.x, v.y, 200)) return;
+    (v.huts || []).forEach(t => { if (inView(t.x, t.y, 120)) list.push({y:t.y, f:()=>drawHut(t)}); });
     v.people.forEach(q => list.push({y:q.y, f:()=>drawFighter(q.x, q.y, {
       face:q.face, step:q.step, moving:q.moving, colour:q.robe, accent:'#b9a077',
       ink:'#1a1208', weapon:'spear', size:1.0, helm:'hood'
