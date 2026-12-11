@@ -460,6 +460,14 @@ function addWall(tx,ty,hpMax){
 }
 function clearWallTile(tx,ty){ setTile(tx,ty,T.PATH); }
 
+function isGateTile(tx,ty){
+  for (let i=0;i<WAR.gates.length;i++){
+    const g = WAR.gates[i];
+    if (ty === g.ty && tx >= g.tx0 && tx <= g.tx1) return true;
+  }
+  return false;
+}
+
 function buildWarWorld(){
   WAR.allies = []; WAR.units = []; WAR.shots = []; WAR.walls = []; WAR.gates = []; WAR.towers = [];
   WAR.houses = []; WAR.log = []; WAR.spawnT = 2.5; WAR.kills = 0; WAR.lost = 0; WAR.skirmishT = 34;
@@ -484,9 +492,11 @@ function buildWarWorld(){
   for (let ty=y0+1; ty<y1; ty++){ addWall(x0,ty,wallHp); addWall(x1,ty,wallHp); }
   // بوابتين على الطريق: شمال وجنوب
   [y0,y1].forEach(ty => {
-    for (let tx=cx-1; tx<=cx+1; tx++){ clearWallTile(tx,ty); }
-    WAR.gates.push({ty, tx0:cx-1, tx1:cx+1, x:cx*TILE+20, y:ty*TILE+20, hp:420, maxHp:420});
+    for (let tx=cx-2; tx<=cx+2; tx++){ clearWallTile(tx,ty); }
+    WAR.gates.push({ty, tx0:cx-2, tx1:cx+2, x:cx*TILE+20, y:ty*TILE+20, hp:420, maxHp:420});
   });
+  // بوابات المعسكر لازم تفضل مفتوحة: تتشال من لستة السور خالص
+  WAR.walls = WAR.walls.filter(w => !isGateTile(w.tx, w.ty));
 
   // برجين في الركنين الشماليين
   WAR.towers.push({x:(x0+1)*TILE+20, y:(y0+1)*TILE+20, cd:0, extra:false});
@@ -530,7 +540,7 @@ function resetWar(){
   WAR.spawnT = 0.6; WAR.kills = 0; WAR.lost = 0; WAR.skirmishT = 34; WAR.panelOpen = false;
   WAR.camp.hp = WAR.camp.maxHp; WAR.camp.fallen = false;
   WAR.camp.upg = {wall:0, tower:0, barracks:0};
-  WAR.walls.forEach(w => { w.hp = w.maxHp; setTile(w.tx,w.ty,T.WALL); });
+  WAR.walls.forEach(w => { w.hp = w.maxHp; if (!isGateTile(w.tx,w.ty)) setTile(w.tx,w.ty,T.WALL); });
   WAR.gates.forEach(g => { g.hp = g.maxHp; });
   WAR.houses.forEach(h => {
     h.rel = 'war'; h.relT = 0; h.alive = true; h.spawnT = 8 + Math.random()*6;

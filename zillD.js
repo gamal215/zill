@@ -353,7 +353,7 @@ function fortify(id){
     WAR.walls.forEach(w => {
       w.maxHp += add;
       w.hp = Math.min(w.maxHp, w.hp + add);
-      if (w.hp > 0) setTile(w.tx, w.ty, T.WALL);
+      if (w.hp > 0 && !isGateTile(w.tx, w.ty)) setTile(w.tx, w.ty, T.WALL);
     });
     WAR.gates.forEach(g => { g.maxHp += 120; g.hp = Math.min(g.maxHp, g.hp + 120); });
   }
@@ -1211,15 +1211,27 @@ function win(){
   }, 900);
 }
 
-let last = 0;
+let last = 0, fAvg = 16, fSlow = 0;
 function loop(ts){
-  const dt = Math.min(0.05, (ts - last)/1000 || 0.016);
+  const raw = ts - last;
+  const dt = Math.min(0.05, raw/1000 || 0.016);
   last = ts;
   readKeys();
   update(dt);
   updateWar(dt);
   updateLife(dt);
   render();
+  // لو اللعب بقى تقيل على الجهاز، نقلل دقة الرسم بدل ما الحركة تتلخبط
+  if (G.state === 'play' && raw > 0 && raw < 200){
+    fAvg = fAvg*0.9 + raw*0.1;
+    if (fAvg > 27){
+      if (++fSlow > 80){
+        const next = dprCap > 1.5 ? 1.5 : 1;
+        if (next < dprCap){ dprCap = next; resize(); }
+        fSlow = 0; fAvg = 16;
+      }
+    } else fSlow = 0;
+  }
   requestAnimationFrame(loop);
 }
 

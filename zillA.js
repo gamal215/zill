@@ -1086,9 +1086,10 @@ function updateParts(dt){
 }
 
 /* ============================ الرسم ============================ */
+let dprCap = 2;   // تقل تلقائيًا لو الجهاز بطيء
 function resize(){
   const r = cv.getBoundingClientRect();
-  DPR = Math.min(2, window.devicePixelRatio || 1);
+  DPR = Math.min(dprCap, window.devicePixelRatio || 1);
   W = Math.max(1, Math.round(r.width));
   H = Math.max(1, Math.round(r.height));
   cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
