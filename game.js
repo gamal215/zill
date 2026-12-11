@@ -1210,7 +1210,7 @@ function drawTerrain(){
       const syv = hAt(tx,ty+2) - hAt(tx,ty-2);
       const lit = sxv*SUN.x + syv*SUN.y;   // إيجابي = مايل ناحية الشمس
       const cx = (tx+1)*TILE, cy = (ty+1)*TILE, r = TILE*3.2;
-      if (Math.abs(lit) > 0.02){
+      if (Math.abs(lit) > 0.05){
         const a = Math.min(0.30, Math.abs(lit)*0.85);
         const col = lit > 0 ? '255,244,212' : '40,19,6';
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
