@@ -45,18 +45,37 @@ function drawBanner(b){
 function drawShrine(s){
   const t = G.t;
   // شعاع النور فوق المقام
-  const h = 165, w = 26 + Math.sin(t*1.8 + s.x*0.01)*3;
+  const h = 235, w = 30 + Math.sin(t*1.8 + s.x*0.01)*3;
+  const c1 = s.found ? '255,214,128' : '168,214,255';
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createLinearGradient(s.x, s.y-4, s.x, s.y-h);
-  g.addColorStop(0, s.found ? 'rgba(255,215,130,0.30)' : 'rgba(150,205,255,0.34)');
-  g.addColorStop(0.55, s.found ? 'rgba(255,205,120,0.10)' : 'rgba(140,195,250,0.11)');
-  g.addColorStop(1, 'rgba(150,205,255,0)');
+  // هالة واسعة
+  let g = ctx.createLinearGradient(s.x, s.y-4, s.x, s.y-h);
+  g.addColorStop(0, 'rgba('+c1+',0.30)');
+  g.addColorStop(0.5, 'rgba('+c1+',0.12)');
+  g.addColorStop(1, 'rgba('+c1+',0)');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.moveTo(s.x-w*0.5, s.y-4); ctx.lineTo(s.x+w*0.5, s.y-4);
-  ctx.lineTo(s.x+w*0.9, s.y-h); ctx.lineTo(s.x-w*0.9, s.y-h);
+  ctx.moveTo(s.x-w*0.62, s.y-4); ctx.lineTo(s.x+w*0.62, s.y-4);
+  ctx.lineTo(s.x+w*1.05, s.y-h); ctx.lineTo(s.x-w*1.05, s.y-h);
   ctx.closePath(); ctx.fill();
+  // قلب الشعاع
+  g = ctx.createLinearGradient(s.x, s.y-4, s.x, s.y-h*0.82);
+  g.addColorStop(0, 'rgba('+c1+',0.55)');
+  g.addColorStop(0.45, 'rgba('+c1+',0.20)');
+  g.addColorStop(1, 'rgba('+c1+',0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(s.x-w*0.20, s.y-4); ctx.lineTo(s.x+w*0.20, s.y-4);
+  ctx.lineTo(s.x+w*0.34, s.y-h*0.82); ctx.lineTo(s.x-w*0.34, s.y-h*0.82);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // دايرة على الأرض
+  ctx.save();
+  const pr = 30 + Math.sin(t*2.2)*3;
+  ctx.strokeStyle = s.found ? 'rgba(255,214,128,0.55)' : 'rgba(168,214,255,0.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(s.x, s.y+2, pr, pr*0.42, 0, 0, Math.PI*2); ctx.stroke();
   ctx.restore();
   // القاعدة والعمود
   ctx.save();
