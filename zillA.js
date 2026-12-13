@@ -63,7 +63,7 @@ const tileAt = (tx,ty) => (tx<0||ty<0||tx>=WT||ty>=HT) ? T.WALL : tiles[ty*WT+tx
 const setTile = (tx,ty,v) => { if(tx>=0&&ty>=0&&tx<WT&&ty<HT) tiles[ty*WT+tx]=v; };
 const pathX = ty => 31 + Math.sin(ty*0.115)*8 + Math.sin(ty*0.038)*6;
 
-let props = [], braziers = [], banners = [];
+let props = [], braziers = [], banners = [], shrines = [];
 const clearings = [];
 let roadSegs = [], waterBodies = [];
 let camps = [];
@@ -141,7 +141,7 @@ function buildCamp(c, zi){
 
 function genArena(){
   tiles = new Uint8Array(WT*HT);
-  props = []; braziers = []; banners = []; clearings.length = 0;
+  props = []; braziers = []; banners = []; shrines = []; clearings.length = 0;
   roadSegs = []; waterBodies = []; camps = [];
   for (let ty=0; ty<HT; ty++)
     for (let tx=0; tx<WT; tx++){
@@ -199,7 +199,7 @@ function startArena(){
 
 function genWorld(){
   tiles = new Uint8Array(WT*HT);
-  props = []; braziers = []; banners = []; clearings.length = 0; waterBodies = [];
+  props = []; braziers = []; banners = []; shrines = []; clearings.length = 0; waterBodies = [];
   for (let ty=0; ty<HT; ty++){
     const z = zoneAt(ty);
     const px = pathX(ty);
@@ -692,6 +692,16 @@ function toast(msg){
 }
 
 /* ============================ التحديث ============================ */
+function buildShrines(){
+  shrines = [];
+  ZONES.forEach((z,i) => {
+    const ty = clamp(Math.round((z.y0 + z.y1)/2), 4, HT-5);
+    let tx = clamp(Math.round(pathX(ty)), 4, WT-5);
+    for (let r=-1;r<=2;r++) for (let c=-1;c<=1;c++) setTile(clamp(tx+c,1,WT-2), clamp(ty+r,1,HT-2), T.PATH);
+    shrines.push({x:tx*TILE+20, y:ty*TILE+20, ty, tx, zone:i, found:false, cd:0});
+  });
+}
+
 function update(dt){
   if (G.state !== 'play' || G.paused) return;
   if (G.slowmo > 0){ G.slowmo -= dt; dt *= 0.42; }
@@ -699,6 +709,21 @@ function update(dt){
   G.t += dt;
   const p = G.player;
 
+  if (!shrines.length) buildShrines();
+  shrines.forEach(sh => {
+    if (sh.cd > 0) sh.cd -= dt;
+    if (p.dead) return;
+    if (dist2(p, sh) < 58*58){
+      if (!sh.found){
+        sh.found = true; G.shrineTy = sh.ty; G.shrineZone = sh.zone;
+        p.hp = p.maxHp; saveRun();
+        toast('مقام ' + (ZONES[sh.zone] ? ZONES[sh.zone].name : '') + '<small>هترجع هنا لو وقعت</small>');
+        if (typeof SFX !== 'undefined' && SFX.ui) SFX.ui();
+      } else if (p.hp < p.maxHp && sh.cd <= 0){
+        p.hp = Math.min(p.maxHp, p.hp + 22); sh.cd = 0.7;
+      }
+    }
+  });
   braziers.forEach(b => {
     if (b.smoke){
       b.smT = (b.smT == null ? 0 : b.smT) - dt;

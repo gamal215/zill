@@ -42,6 +42,91 @@ function drawBanner(b){
   ctx.restore();
 }
 
+function drawShrine(s){
+  const t = G.t;
+  // شعاع النور فوق المقام
+  const h = 165, w = 26 + Math.sin(t*1.8 + s.x*0.01)*3;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(s.x, s.y-4, s.x, s.y-h);
+  g.addColorStop(0, s.found ? 'rgba(255,215,130,0.30)' : 'rgba(150,205,255,0.34)');
+  g.addColorStop(0.55, s.found ? 'rgba(255,205,120,0.10)' : 'rgba(140,195,250,0.11)');
+  g.addColorStop(1, 'rgba(150,205,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(s.x-w*0.5, s.y-4); ctx.lineTo(s.x+w*0.5, s.y-4);
+  ctx.lineTo(s.x+w*0.9, s.y-h); ctx.lineTo(s.x-w*0.9, s.y-h);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // القاعدة والعمود
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,14,9,0.35)';
+  ctx.beginPath(); ctx.ellipse(s.x, s.y+5, 28, 11, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#7d7365';
+  ctx.beginPath(); ctx.ellipse(s.x, s.y, 25, 10, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#9a9080';
+  ctx.beginPath(); ctx.ellipse(s.x, s.y-4, 21, 8, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#b3a992';
+  ctx.fillRect(s.x-6, s.y-36, 12, 32);
+  ctx.fillStyle = '#cfc4ac';
+  ctx.fillRect(s.x-9, s.y-40, 18, 6);
+  // الجوهرة
+  const gl = 0.6 + Math.sin(t*3)*0.4;
+  ctx.fillStyle = s.found ? 'rgba(255,217,122,'+(0.75+gl*0.25)+')' : 'rgba(178,214,240,'+(0.7+gl*0.3)+')';
+  ctx.beginPath(); ctx.arc(s.x, s.y-48, 6.5, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = 'rgba(11,7,4,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.restore();
+}
+
+function goldDiamond(x, y, r, col){
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(Math.PI/4);
+  ctx.fillStyle = col || '#ffd97a';
+  ctx.strokeStyle = 'rgba(11,7,4,0.65)'; ctx.lineWidth = 1.5;
+  ctx.fillRect(-r, -r, r*2, r*2); ctx.strokeRect(-r, -r, r*2, r*2);
+  ctx.restore();
+}
+
+function drawObjective(){
+  if (!G.player || G.state !== 'play') return;
+  const p = G.player;
+  const cur = ZONES.indexOf(G.zone);
+  let target = null, label = '';
+  if (cur >= 0){
+    const sh = shrines.find(x => x.zone === cur && !x.found);
+    if (sh){ target = sh; label = 'روح للمقام'; }
+  }
+  if (!target){
+    const ahead = Math.max(3, Math.floor(p.y/TILE) - 11);
+    target = {x: pathX(ahead)*TILE+20, y: ahead*TILE+20};
+    label = (cur >= ZONES.length-1) ? 'اقتل حامي العرش' : 'كمّل للبيت اللي جاي';
+  }
+  const sx = target.x - G.cam.x + W/2, sy = target.y - G.cam.y + H/2;
+  const mx = Math.min(W-30, Math.max(30, sx));
+  const my = Math.min(H-170, Math.max(104, sy));
+  const off = (mx !== sx || my !== sy);
+  const pulse = 1 + Math.sin(G.t*4)*0.12;
+  ctx.save();
+  ctx.globalAlpha = off ? 0.8 : 0.95;
+  goldDiamond(mx, my - (off ? 0 : 46), 6.5*pulse, off ? 'rgba(255,217,122,0.85)' : '#ffd97a');
+  ctx.restore();
+  // سطر الهدف
+  ctx.save();
+  ctx.font = '600 13px system-ui, "Segoe UI", Tahoma, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const tw = ctx.measureText(label).width;
+  const bw = tw + 46, bh = 30, bx = W/2 - bw/2, by = H - 236;
+  ctx.fillStyle = 'rgba(11,7,4,0.62)';
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 15); else ctx.rect(bx, by, bw, bh);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(224,164,75,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+  goldDiamond(bx + 18, by + bh/2, 5, '#ffd97a');
+  ctx.fillStyle = '#f0dcb4';
+  ctx.fillText(label, W/2 + 8, by + bh/2 + 0.5);
+  ctx.restore();
+}
+
 function drawWorldEntities(){
   const list = [];
   const inView = (x,y,pad) => Math.abs(x-G.cam.x) < W/2+(pad||90) && Math.abs(y-G.cam.y) < H/2+(pad||90);
@@ -49,6 +134,7 @@ function drawWorldEntities(){
   props.forEach(p => { if (inView(p.x,p.y)) list.push({y:p.y, f:()=>drawProp(p)}); });
   banners.forEach(b => { if (inView(b.x,b.y)) list.push({y:b.y, f:()=>drawBanner(b)}); });
   braziers.forEach(b => { if (inView(b.x,b.y)) list.push({y:b.y, f:()=>drawBrazier(b)}); });
+  shrines.forEach(s2 => { if (inView(s2.x,s2.y)) list.push({y:s2.y, f:()=>drawShrine(s2)}); });
   G.enemies.forEach(e => {
     if (!wide(e.x,e.y)) return;
     if (e.dead && e.dieT > 4.6) return;
@@ -400,6 +486,7 @@ function render(){
   ctx.restore();
   drawLighting();
   drawAtmosphere();
+  drawObjective();
 }
 
 /* ============================================================

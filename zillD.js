@@ -1094,7 +1094,8 @@ const SAVE_KEY = 'zill.save.v1';
 function saveRun(){
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      coins: G.coins|0, upg: G.upg, cp: G.cp|0, kills: G.kills|0, t: Math.round(G.t||0)
+      coins: G.coins|0, upg: G.upg, cp: G.cp|0, kills: G.kills|0, t: Math.round(G.t||0),
+      sy: (G.shrineTy == null ? -1 : G.shrineTy|0)
     }));
   } catch(e){}
 }
@@ -1143,7 +1144,7 @@ function startGame(){
   spawnEnemies();
   G.paused = false;
   G.state = 'play'; G.fire = 0; G.kills = 0; G.zone = null;
-  G.coins = 0; G.pickups = []; G.upg = {atk:0, hp:0, spd:0}; shopShown = false;
+  G.coins = 0; G.pickups = []; G.upg = {atk:0, hp:0, spd:0}; shopShown = false; G.shrineTy = null; G.shrineZone = null;
   document.getElementById('shop').classList.remove('on');
   G.parts = []; G.texts = []; G.proj = []; G.shake = 0; G.flash = 0; G.t = 0;
   clearSave();
@@ -1158,12 +1159,34 @@ function startGame(){
   syncHud(true);
 }
 
+function placeAtShrine(ty){
+  const t = Math.max(4, Math.min(HT-6, ty|0));
+  G.player.x = pathX(t)*TILE+20; G.player.y = t*TILE+20;
+  G.cam.x = G.player.x; G.cam.y = G.player.y;
+  G.zone = null;
+  G.enemies.forEach(e => {
+    if (e.dead) return;
+    const dx = e.x-G.player.x, dy = e.y-G.player.y, d = Math.hypot(dx,dy)||1;
+    if (d >= 150) return;
+    const nx = G.player.x + dx/d*200, ny = G.player.y + dy/d*200;
+    if (solidAt(nx,ny)) return;
+    e.x = nx; e.y = ny; e.home.x = nx; e.home.y = ny; e.aggro = 0;
+  });
+  G.player.invuln = 2.5;
+}
+
 function retryRun(){
   const coins = G.coins, upg = Object.assign({}, G.upg), cp = G.cp || 0;
+  const sy = (G.shrineTy == null ? -1 : G.shrineTy|0);
   startGame();
   G.coins = coins; G.upg = upg;
   applyUpgrades();
-  if (cp > 0){
+  if (sy >= 0){
+    G.shrineTy = sy;
+    placeAtShrine(sy);
+    syncHud(true);
+    floatText(G.player.x, G.player.y-40, 'من المقام', '#ffd97a');
+  } else if (cp > 0){
     placeAtRegion(cp);
     syncHud(true);
     floatText(G.player.x, G.player.y-40, ZONES[cp].name, '#ffd97a');
@@ -1178,8 +1201,12 @@ function resumeRun(){
   G.coins = s.coins|0;
   G.upg = Object.assign({atk:0,hp:0,spd:0}, s.upg||{});
   G.cp = s.cp|0;
+  G.shrineTy = (typeof s.sy === 'number' && s.sy >= 0) ? s.sy : null;
   applyUpgrades();
-  if (G.cp > 0){
+  if (G.shrineTy != null){
+    placeAtShrine(G.shrineTy);
+    floatText(G.player.x, G.player.y-40, 'من المقام', '#ffd97a');
+  } else if (G.cp > 0){
     placeAtRegion(G.cp);
     floatText(G.player.x, G.player.y-40, ZONES[G.cp].name, '#ffd97a');
   }
