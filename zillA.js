@@ -63,7 +63,7 @@ const tileAt = (tx,ty) => (tx<0||ty<0||tx>=WT||ty>=HT) ? T.WALL : tiles[ty*WT+tx
 const setTile = (tx,ty,v) => { if(tx>=0&&ty>=0&&tx<WT&&ty<HT) tiles[ty*WT+tx]=v; };
 const pathX = ty => 31 + Math.sin(ty*0.115)*8 + Math.sin(ty*0.038)*6;
 
-let props = [], braziers = [], banners = [], shrines = [];
+let props = [], braziers = [], banners = [], shrines = [], OBJ = [];
 const clearings = [];
 let roadSegs = [], waterBodies = [];
 let camps = [];
@@ -141,7 +141,7 @@ function buildCamp(c, zi){
 
 function genArena(){
   tiles = new Uint8Array(WT*HT);
-  props = []; braziers = []; banners = []; shrines = []; clearings.length = 0;
+  props = []; braziers = []; banners = []; shrines = []; OBJ = []; clearings.length = 0;
   roadSegs = []; waterBodies = []; camps = [];
   for (let ty=0; ty<HT; ty++)
     for (let tx=0; tx<WT; tx++){
@@ -199,7 +199,7 @@ function startArena(){
 
 function genWorld(){
   tiles = new Uint8Array(WT*HT);
-  props = []; braziers = []; banners = []; shrines = []; clearings.length = 0; waterBodies = [];
+  props = []; braziers = []; banners = []; shrines = []; OBJ = []; clearings.length = 0; waterBodies = [];
   for (let ty=0; ty<HT; ty++){
     const z = zoneAt(ty);
     const px = pathX(ty);
@@ -636,6 +636,11 @@ function damageEnemy(e, dmg, fromX, fromY, heavy){
     e.dieRot = (Math.random() < 0.5 ? -1 : 1) * rnd(1.1, 1.6);
     e.dieDir = Math.atan2(e.y-fromY, e.x-fromX);
     G.kills++;
+    if (G.zone && typeof OBJ !== 'undefined' && OBJ.length){
+      const zi = ZONES.indexOf(G.zone);
+      const o = OBJ.find(x => x.zone === zi && x.kind === 'kill' && !x.done);
+      if (o){ o.got++; checkObjective(zi); }
+    }
     G.fire = Math.min(1, G.fire + 1/6);
     spark(e.x, e.y-e.r, 18, '#e06a3a', 240, 0.7);
     dust(e.x, e.y, 10);
@@ -692,6 +697,36 @@ function toast(msg){
 }
 
 /* ============================ التحديث ============================ */
+const AR_D = '٠١٢٣٤٥٦٧٨٩';
+const arNum = n => String(Math.round(n) || 0).replace(/\d/g, d => AR_D[+d]);
+
+function buildObjectives(){
+  OBJ = [
+    {zone:0, kind:'light', need:3,  got:0, title:'ولّع الشعلات',            reward:25, done:false},
+    {zone:1, kind:'kill',  need:8,  got:0, title:'نضّف معسكر بيت النَّخل',   reward:35, done:false},
+    {zone:2, kind:'kill',  need:10, got:0, title:'نضّف معسكر بيت الرَّماد',  reward:45, done:false},
+    {zone:3, kind:'boss',  need:1,  got:0, title:'اقتل حامي العرش',          reward:0,  done:false}
+  ];
+  // ٣ شعلات على الطريق نفسه عشان اللاعب يلاقيها وهو ماشي
+  [95, 85, 76].forEach(ty => {
+    const tx = clamp(Math.round(pathX(ty)), 3, WT-4);
+    for (let r=-1;r<=1;r++) setTile(tx, clamp(ty+r,1,HT-2), T.PATH);
+    braziers.push({x:tx*TILE+20, y:ty*TILE+20, used:0, obj:true, lit:false});
+  });
+}
+
+function checkObjective(zi){
+  const o = OBJ.find(x => x.zone === zi);
+  if (!o || o.done || o.got < o.need) return;
+  o.done = true;
+  G.coins += o.reward || 0;
+  if (G.player) G.player.hp = G.player.maxHp;
+  toast('الهدف خلص: ' + o.title + (o.reward ? ' <small>+' + arNum(o.reward) + ' دهب</small>' : ''));
+  if (G.player) floatText(G.player.x, G.player.y-46, '+' + arNum(o.reward||0) + ' ◈', '#ffd97a');
+  if (typeof SFX !== 'undefined' && SFX.buy) SFX.buy();
+  saveRun();
+}
+
 function buildShrines(){
   shrines = [];
   ZONES.forEach((z,i) => {
@@ -709,6 +744,7 @@ function update(dt){
   G.t += dt;
   const p = G.player;
 
+  if (!OBJ.length) buildObjectives();
   if (!shrines.length) buildShrines();
   shrines.forEach(sh => {
     if (sh.cd > 0) sh.cd -= dt;
@@ -733,6 +769,16 @@ function update(dt){
       }
     }
     if (b.used > 0) b.used -= dt;
+    if (b.obj && !b.lit && !p.dead && dist2(p, b) < 48*48){
+      b.lit = true; b.used = 1.2;
+      const o = OBJ.find(x => x.zone === 0);
+      if (o && !o.done){
+        o.got++;
+        spark(b.x, b.y-30, 18, '#ffc06a', 240, 0.8);
+        toast('شعلة اتولّعت <small>' + arNum(o.got) + ' من ' + arNum(o.need) + '</small>');
+        checkObjective(0);
+      }
+    }
     if (dist2(p, b) < 44*44 && b.used <= 0 && p.hp < p.maxHp && !p.dead){
       p.hp = Math.min(p.maxHp, p.hp + 35);
       b.used = 25;
@@ -1091,6 +1137,16 @@ function updateProjectiles(dt){
     if (pr.from === 'e' && dist2(pr, p) < (p.r+6)*(p.r+6)){
       hurtPlayer(pr.dmg, pr.x - pr.vx*0.05, pr.y - pr.vy*0.05);
       return false;
+    }
+    if (pr.from === 'p'){
+      for (let i=0;i<G.enemies.length;i++){
+        const e = G.enemies[i];
+        if (e.dead) continue;
+        if (Math.hypot(e.x-pr.x, e.y-pr.y) < e.r + 9){
+          damageEnemy(e, pr.dmg, pr.x - pr.vx*0.05, pr.y - pr.vy*0.05, true);
+          return false;
+        }
+      }
     }
     return pr.life > 0;
   });

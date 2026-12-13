@@ -1020,6 +1020,9 @@ function setupInput(){
   const doAttack = (e) => { e.preventDefault(); attack(); };
   atk.addEventListener('touchstart', doAttack, {passive:false});
   atk.addEventListener('mousedown', doAttack);
+  const spearBtn = document.getElementById('spear');
+  const doSpear = (e) => { e.preventDefault(); throwSpear(); };
+  if (spearBtn){ spearBtn.addEventListener('touchstart', doSpear, {passive:false}); spearBtn.addEventListener('mousedown', doSpear); }
   const doFire = (e) => { e.preventDefault(); dragonFire(); };
   fireBtn.addEventListener('touchstart', doFire, {passive:false});
   fireBtn.addEventListener('mousedown', doFire);
@@ -1028,6 +1031,7 @@ function setupInput(){
     keys[e.key.toLowerCase()] = true;
     if (e.key === ' ' || e.key.toLowerCase() === 'j'){ e.preventDefault(); attack(); }
     if (e.key.toLowerCase() === 'k'){ e.preventDefault(); dragonFire(); }
+    if (e.key.toLowerCase() === 'l'){ e.preventDefault(); throwSpear(); }
   });
   window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
   window.addEventListener('resize', resize);
@@ -1052,6 +1056,18 @@ function attack(){
   p.vx += Math.cos(p.face)*95; p.vy += Math.sin(p.face)*95;
   G.punch = 0.6;
   SFX.swing();
+}
+
+let spearCd = 0;
+function throwSpear(){
+  const p = G.player;
+  if (!p || G.state !== 'play' || p.dead || spearCd > 0) return;
+  spearCd = 3;
+  const a = p.face;
+  G.proj.push({x:p.x+Math.cos(a)*20, y:p.y+Math.sin(a)*20-10, vx:Math.cos(a)*640, vy:Math.sin(a)*640,
+               dmg:34, life:1.15, from:'p', col:'#ffe1a0'});
+  if (typeof SFX !== 'undefined' && SFX.ui) SFX.ui();
+  floatText(p.x + Math.cos(a)*26, p.y + Math.sin(a)*26 - 24, 'رمح', '#ffe1a0');
 }
 
 function dragonFire(){
@@ -1244,6 +1260,16 @@ function loop(ts){
   const dt = Math.min(0.05, raw/1000 || 0.016);
   last = ts;
   readKeys();
+  if (spearCd > 0){
+    spearCd = Math.max(0, spearCd - dt);
+    const el = document.getElementById('spearCd');
+    if (el){
+      const v = spearCd > 0 ? arNum(Math.ceil(spearCd)) : '';
+      if (el.textContent !== v) el.textContent = v;
+      const b = document.getElementById('spear');
+      if (b) b.classList.toggle('cooling', spearCd > 0);
+    }
+  }
   update(dt);
   updateWar(dt);
   updateLife(dt);

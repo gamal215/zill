@@ -45,7 +45,7 @@ function drawBanner(b){
 function drawShrine(s){
   const t = G.t;
   // شعاع النور فوق المقام
-  const h = 235, w = 30 + Math.sin(t*1.8 + s.x*0.01)*3;
+  const h = 268, w = 38 + Math.sin(t*1.8 + s.x*0.01)*3;
   const c1 = s.found ? '255,214,128' : '168,214,255';
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -80,19 +80,21 @@ function drawShrine(s){
   // القاعدة والعمود
   ctx.save();
   ctx.fillStyle = 'rgba(20,14,9,0.35)';
-  ctx.beginPath(); ctx.ellipse(s.x, s.y+5, 28, 11, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(s.x, s.y+6, 37, 14, 0, 0, Math.PI*2); ctx.fill();
   ctx.fillStyle = '#7d7365';
-  ctx.beginPath(); ctx.ellipse(s.x, s.y, 25, 10, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(s.x, s.y, 33, 13, 0, 0, Math.PI*2); ctx.fill();
   ctx.fillStyle = '#9a9080';
-  ctx.beginPath(); ctx.ellipse(s.x, s.y-4, 21, 8, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(s.x, s.y-5, 28, 11, 0, 0, Math.PI*2); ctx.fill();
   ctx.fillStyle = '#b3a992';
-  ctx.fillRect(s.x-6, s.y-36, 12, 32);
+  ctx.fillRect(s.x-8, s.y-50, 16, 46);
   ctx.fillStyle = '#cfc4ac';
-  ctx.fillRect(s.x-9, s.y-40, 18, 6);
+  ctx.fillRect(s.x-13, s.y-56, 26, 8);
+  ctx.fillStyle = 'rgba(11,7,4,0.35)';
+  ctx.fillRect(s.x-8, s.y-24, 16, 2);
   // الجوهرة
   const gl = 0.6 + Math.sin(t*3)*0.4;
   ctx.fillStyle = s.found ? 'rgba(255,217,122,'+(0.75+gl*0.25)+')' : 'rgba(178,214,240,'+(0.7+gl*0.3)+')';
-  ctx.beginPath(); ctx.arc(s.x, s.y-48, 6.5, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s.x, s.y-66, 9, 0, Math.PI*2); ctx.fill();
   ctx.strokeStyle = 'rgba(11,7,4,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.restore();
 }
@@ -111,7 +113,28 @@ function drawObjective(){
   const p = G.player;
   const cur = ZONES.indexOf(G.zone);
   let target = null, label = '';
-  if (cur >= 0){
+  const o = (cur >= 0 && OBJ.length) ? OBJ.find(x => x.zone === cur && !x.done && x.kind !== 'boss') : null;
+  if (o){
+    label = o.title + ' · ' + arNum(o.got) + '/' + arNum(o.need);
+    if (o.kind === 'light'){
+      let best = null, bd = 1e9;
+      braziers.forEach(b => {
+        if (!b.obj || b.lit) return;
+        const d = Math.hypot(b.x-p.x, b.y-p.y);
+        if (d < bd){ bd = d; best = b; }
+      });
+      if (best) target = best;
+    } else {
+      let best = null, bd = 1e9;
+      G.enemies.forEach(e => {
+        if (e.dead) return;
+        const d = Math.hypot(e.x-p.x, e.y-p.y);
+        if (d < bd){ bd = d; best = e; }
+      });
+      if (best) target = best;
+    }
+  }
+  if (!target && cur >= 0){
     const sh = shrines.find(x => x.zone === cur && !x.found);
     if (sh){ target = sh; label = 'روح للمقام'; }
   }
@@ -253,7 +276,7 @@ function drawProjectiles(){
       return;
     }
     const a = Math.atan2(pr.vy, pr.vx);
-    ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+    ctx.strokeStyle = pr.col || '#e8dcc0'; ctx.lineWidth = pr.from === 'p' ? 3 : 2.2; ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(pr.x - Math.cos(a)*13, pr.y - Math.sin(a)*13);
     ctx.lineTo(pr.x + Math.cos(a)*4, pr.y + Math.sin(a)*4);
