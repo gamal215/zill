@@ -115,8 +115,11 @@ function drawObjective(){
   let target = null, label = '';
   const o = (cur >= 0 && OBJ.length) ? OBJ.find(x => x.zone === cur && !x.done && x.kind !== 'boss') : null;
   if (o){
-    label = o.title + ' · ' + arNum(o.got) + '/' + arNum(o.need);
-    if (o.kind === 'light'){
+    label = (o.kind === 'champ') ? o.title : (o.title + ' · ' + arNum(o.got) + '/' + arNum(o.need));
+    if (o.kind === 'champ'){
+      const ch = G.enemies.find(e => e.champ === cur && !e.dead);
+      if (ch) target = ch;
+    } else if (o.kind === 'light'){
       let best = null, bd = 1e9;
       braziers.forEach(b => {
         if (!b.obj || b.lit) return;
@@ -246,6 +249,29 @@ function drawWorldEntities(){
   }
   list.sort((a,b)=>a.y-b.y);
   list.forEach(o => o.f());
+  // اسم حامي المعسكر فوق راسه
+  G.enemies.forEach(e => {
+    if (!e.champ || e.dead || !inView(e.x,e.y)) return;
+    const nm = e.name || '';
+    ctx.save();
+    ctx.font = '700 11px system-ui, "Segoe UI", Tahoma, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(nm).width + 16;
+    const bx = e.x - w/2, by = e.y - e.r*2 - 30;
+    ctx.fillStyle = 'rgba(11,7,4,0.72)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by, w, 18, 9); else ctx.rect(bx, by, w, 18);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(224,164,75,0.55)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#ffd97a';
+    ctx.fillText(nm, e.x, by + 9.5);
+    ctx.restore();
+    // دايرة دهبية تحت رجله
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,200,110,0.5)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(e.x, e.y + 4, e.r*1.25, e.r*0.5, 0, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+  });
 }
 
 function drawTrail(){

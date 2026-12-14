@@ -571,6 +571,22 @@ function spawnEnemies(){
   addAt('shield', 13, 36); addAt('heavy', 11, 33);
   addAt('light', 49, 33); addAt('archer', 46, 31);
 
+  // حامي كل معسكر: أقوى من الجند، وقتله هو هدف المنطقة
+  [[1, 60, 5, 'heavy', 'حامي بيت النَّخل', 2.8],
+   [2, 33, -5, 'shield', 'حامي بيت الرَّماد', 3.2]].forEach(cfg => {
+    const zi = cfg[0], ty = cfg[1], off = cfg[2], type = cfg[3], nm = cfg[4], mult = cfg[5];
+    const tx = clamp(Math.round(pathX(ty) + off), 4, WT-5);
+    const spec = FOES[type];
+    const hp = Math.round(spec.hp * mult);
+    const ch = mkEnemy(type, tx*TILE+20, ty*TILE+20, {
+      champ: zi, name: nm, scale: 1.35,
+      hp: hp, maxHp: hp, dmg: Math.round(spec.dmg * 1.35),
+      home: {x: tx*TILE+20, y: ty*TILE+20}
+    });
+    ch.r = 12 * (spec.size || 1) * 1.35;
+    G.enemies.push(ch);
+  });
+
   // حراس البيت في معسكراته: بيلفّوا حوالين النار
   camps.forEach(c => {
     const loop = [[c.x-38, c.y-4],[c.x+30, c.y+2],[c.x+34, c.y+44],[c.x-34, c.y+38]];
@@ -641,6 +657,10 @@ function damageEnemy(e, dmg, fromX, fromY, heavy){
       const o = OBJ.find(x => x.zone === zi && x.kind === 'kill' && !x.done);
       if (o){ o.got++; checkObjective(zi); }
     }
+    if (e.champ && typeof OBJ !== 'undefined' && OBJ.length){
+      const o = OBJ.find(x => x.zone === e.champ);
+      if (o && !o.done){ o.got = o.need; checkObjective(e.champ); }
+    }
     G.fire = Math.min(1, G.fire + 1/6);
     spark(e.x, e.y-e.r, 18, '#e06a3a', 240, 0.7);
     dust(e.x, e.y, 10);
@@ -703,8 +723,8 @@ const arNum = n => String(Math.round(n) || 0).replace(/\d/g, d => AR_D[+d]);
 function buildObjectives(){
   OBJ = [
     {zone:0, kind:'light', need:3,  got:0, title:'ولّع الشعلات',            reward:25, done:false},
-    {zone:1, kind:'kill',  need:8,  got:0, title:'نضّف معسكر بيت النَّخل',   reward:35, done:false},
-    {zone:2, kind:'kill',  need:10, got:0, title:'نضّف معسكر بيت الرَّماد',  reward:45, done:false},
+    {zone:1, kind:'champ', need:1,  got:0, title:'اقتل حامي بيت النَّخل',   reward:35, done:false},
+    {zone:2, kind:'champ', need:1,  got:0, title:'اقتل حامي بيت الرَّماد',  reward:45, done:false},
     {zone:3, kind:'boss',  need:1,  got:0, title:'اقتل حامي العرش',          reward:0,  done:false}
   ];
   // ٣ شعلات على الطريق نفسه عشان اللاعب يلاقيها وهو ماشي
