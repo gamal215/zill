@@ -1,5 +1,5 @@
 /* ظِلّ التِّنِّين — عرش الرمل
-   لعبة استراتيجية خفيفة، كل الرسم بالكود. © جمال أيمن */
+   لعبة استراتيجية خفيفة، كل الرسم بالكود. © جمال أيمن ٢٠٢٦ */
 (() => {
 'use strict';
 
@@ -1445,7 +1445,7 @@ function showStart(){
     '<p style="text-align:center;margin-bottom:12px">عرش الرمل · أربعة بيوت · تنين واحد</p>' +
     '<p style="font-size:12px">اختار بيتك. الباقي بيتحركوا لوحدهم، بيتحالفوا ويغدروا. اللي يمسك <b>حَجَر الشمس</b> ٣ أدوار ياخد العرش.</p>' +
     '<div class="houses">' + cards + '</div>' +
-    '<p style="text-align:center;font-size:10.5px;color:#8d7355;margin-top:12px">© جمال أيمن</p>'
+    '<p style="text-align:center;font-size:10.5px;color:#8d7355;margin-top:12px">© جمال أيمن ٢٠٢٦</p>'
   );
   document.querySelectorAll('#modalBody .hcard').forEach(b => {
     b.onclick = () => {
