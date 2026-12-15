@@ -20,13 +20,16 @@ canvas{display:block;width:100%;height:100%}
 #hud{position:fixed;inset:0;pointer-events:none;padding-top:env(safe-area-inset-top)}
 #top{display:flex;align-items:flex-start;gap:8px;padding:10px 12px}
 #hpWrap{flex:1 1 auto;max-width:190px}
-#hpLabel{font-size:9.5px;color:#c9ae86;margin-bottom:3px;display:flex;justify-content:space-between}
-#hpBar{height:11px;border:1.5px solid #0b0704;border-radius:99px;background:#241a12;overflow:hidden;
+#hpLabel{display:none}
+#hpBar{position:relative;height:15px;border:1.5px solid #0b0704;border-radius:99px;background:#241a12;overflow:hidden;
   box-shadow:0 0 0 1px rgba(240,220,180,.18)}
+#hpNum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:800;color:#fff8e6;letter-spacing:.6px;
+  text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.6)}
 #hpFill{height:100%;width:100%;background:linear-gradient(180deg,#e8b45f,#b8452a);transition:width .12s}
 #zone{flex:0 0 auto;text-align:center;font-size:10.5px;color:#e3cda3;background:rgba(11,7,4,.55);
   border:1px solid var(--line);border-radius:99px;padding:4px 10px}
-#kills{font-size:10px;color:#c9ae86;text-align:center;margin-top:3px}
+#kills{font-size:10px;color:#c9ae86;text-align:center;margin-top:6px;line-height:1.2}
 #bossbar{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 62px);transform:translateX(-50%);width:62%;opacity:0;transition:opacity .3s;pointer-events:none}
 #bossbar.on{opacity:1}
 #bossbar .nm{font-size:10px;color:#ffcf9a;text-align:center;letter-spacing:1px;margin-bottom:3px;text-shadow:0 1px 6px #000}
@@ -103,7 +106,7 @@ canvas{display:block;width:100%;height:100%}
   border:1.5px solid var(--line);background:rgba(11,7,4,.55);color:#e3cda3;font-size:15px;line-height:1;
   display:flex;align-items:center;justify-content:center;pointer-events:auto;font-family:inherit}
 #snd.off{color:#6b5940;border-color:#2c2118}
-#coinRow{display:flex;align-items:center;gap:4px;font-size:11px;color:#ffd97a;margin-top:2px}
+#coinRow{display:flex;align-items:center;justify-content:center;gap:4px;font-size:11px;color:#ffd97a;margin-top:3px}
 #coinRow .cico{font-size:10px;color:#e0a44b}
 #shop{position:fixed;left:50%;bottom:170px;transform:translateX(-50%) translateY(12px);width:min(320px,86vw);
   background:linear-gradient(180deg,rgba(30,20,12,.96),rgba(14,9,6,.97));border:1.5px solid #6b4a26;
@@ -132,7 +135,7 @@ canvas{display:block;width:100%;height:100%}
 #resumeBtn{background:rgba(232,180,95,.13);border-color:#b98d4c;color:#f0d9a8;box-shadow:0 4px 0 #33240f}
 
 /* ---------- شريط الحرب ولوحتها ---------- */
-#war{display:flex;align-items:center;gap:6px;padding:0 10px;margin-top:2px;pointer-events:auto}
+#war{display:flex;align-items:center;gap:6px;padding:0 12px;margin-top:4px;pointer-events:auto}
 #campBtn{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;background:rgba(11,7,4,.66);
   border:1px solid #4a3623;border-radius:9px;padding:3px 7px 4px;font-family:inherit;color:#e3cda3;
   box-shadow:0 2px 8px rgba(0,0,0,.4)}
@@ -143,7 +146,7 @@ canvas{display:block;width:100%;height:100%}
 #campBtn .cn{font-size:8.5px;color:#9a8161;direction:ltr;text-align:left;white-space:nowrap}
 #campBtn .cn b{color:#ffd97a;font-weight:700}
 #campBtn .cn em{font-style:normal;color:#c9ae86}
-#houseStrip{display:flex;gap:4px;flex:1 1 auto;justify-content:flex-end}
+#houseStrip{display:flex;gap:4px;flex:1 1 auto;min-width:0;overflow:hidden;justify-content:flex-end}
 .hchip{display:flex;flex-direction:column;align-items:center;gap:1px;background:rgba(11,7,4,.62);
   border:1px solid var(--hc,#4a3623);border-radius:8px;padding:2px 4px 3px;font-family:inherit;
   color:#c9ae86;font-size:7px;line-height:1.1;min-width:26px}
@@ -210,8 +213,7 @@ canvas{display:block;width:100%;height:100%}
 <div id="hud">
   <div id="top">
     <div id="hpWrap">
-      <div id="hpLabel"><span>الحياة</span><span id="hpNum">120</span></div>
-      <div id="hpBar"><div id="hpFill"></div></div>
+      <div id="hpBar"><div id="hpFill"></div><span id="hpNum">120</span></div>
       <div id="kills">٠ قتيل</div>
       <div id="coinRow"><span class="cico">◈</span><span id="coins">0</span></div>
     </div>
@@ -291,9 +293,9 @@ canvas{display:block;width:100%;height:100%}
   <div id="warHouses"></div>
 </div>
 
-<script src="zillA.js?v=10"></script>
-<script src="zillB.js?v=10"></script>
-<script src="zillC.js?v=10"></script>
-<script src="zillD.js?v=10"></script>
+<script src="zillA.js?v=11"></script>
+<script src="zillB.js?v=11"></script>
+<script src="zillC.js?v=11"></script>
+<script src="zillD.js?v=11"></script>
 </body>
 </html>
