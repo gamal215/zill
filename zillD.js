@@ -930,7 +930,7 @@ function syncHud(force){
   const sc = document.getElementById('shopCoins');
   if (sc && sc.textContent !== String(G.coins)) sc.textContent = G.coins;
   const killed = G.kills;
-  const ks = killed + ' من ' + G.total + ' سقطوا';
+  const ks = arNum(killed) + ' قتيل';
   if (ks !== hudCache.kills){ hudCache.kills = ks; document.getElementById('kills').textContent = ks; }
   if (G.zone && G.zone.name !== hudCache.zone){
     hudCache.zone = G.zone.name;

@@ -713,7 +713,7 @@ function toast(msg){
   b.innerHTML = msg;
   b.style.opacity = 1;
   clearTimeout(toastT);
-  toastT = setTimeout(()=>{ b.style.opacity = 0; }, 2400);
+  toastT = setTimeout(()=>{ b.style.opacity = 0; }, 1600);
 }
 
 /* ============================ التحديث ============================ */

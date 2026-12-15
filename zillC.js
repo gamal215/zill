@@ -193,13 +193,30 @@ function drawWorldEntities(){
         face:e.face, step:e.step, moving:e.state==='chase', swing,
         ink:'#140d07',
         weapon:spec.w, size:spec.size, flash:e.hitFlash>0, alpha,
-        colour: e.type==='boss' ? '#3a3542' : e.z.accent,
-        accent: e.type==='boss' ? '#c9a25e' : e.z.accent2,
-        helm: e.type==='boss' ? 'crest' : e.z.helm,
-        emblem: e.type==='boss' ? 'salt' : e.z.emblem,
-        plume: !!e.guard,
+        colour: e.champ ? '#5d3f8f' : (e.type==='boss' ? '#3a3542' : e.z.accent),
+        accent: e.champ ? '#ffd97a' : (e.type==='boss' ? '#c9a25e' : e.z.accent2),
+        helm: (e.champ || e.type==='boss') ? 'crest' : e.z.helm,
+        emblem: e.champ ? 'flame' : (e.type==='boss' ? 'salt' : e.z.emblem),
+        plume: !!e.guard || !!e.champ,
+        plumeCol: e.champ ? '#ffd97a' : undefined,
+        size: e.champ ? spec.size*1.42 : spec.size,
         slashCol:'rgba(255,150,110,0.9)'
       });
+      // تاج دهبي فوق راس حامي المعسكر
+      if (e.champ && !e.dead){
+        const cy2 = e.y - e.r*2.9;
+        ctx.save();
+        ctx.fillStyle = '#ffd97a';
+        ctx.strokeStyle = '#1b1208'; ctx.lineWidth = 1.8; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(e.x-9, cy2+4); ctx.lineTo(e.x-9, cy2-4);
+        ctx.lineTo(e.x-4.5, cy2+0.5); ctx.lineTo(e.x, cy2-6);
+        ctx.lineTo(e.x+4.5, cy2+0.5); ctx.lineTo(e.x+9, cy2-4);
+        ctx.lineTo(e.x+9, cy2+4);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
       if (e.state === 'windup'){
         const k = e.st/spec.windup;
         ctx.save();
