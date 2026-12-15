@@ -113,7 +113,12 @@ function drawObjective(){
   const p = G.player;
   const cur = ZONES.indexOf(G.zone);
   let target = null, label = '';
-  const o = (cur >= 0 && OBJ.length) ? OBJ.find(x => x.zone === cur && !x.done && x.kind !== 'boss') : null;
+  // بعد ما يقع حامي العرش: وجّه اللاعب للسلّم بدل ما يدوّر عليه
+  if (G.arenaReady && !G.arena){
+    target = {x: 31*TILE+20, y: 5*TILE+20};
+    label = 'انزل السلّم اللي تحت العرش';
+  }
+  const o = (target ? null : (cur >= 0 && OBJ.length)) ? OBJ.find(x => x.zone === cur && !x.done && x.kind !== 'boss') : null;
   if (o){
     label = (o.kind === 'champ') ? o.title : (o.title + ' · ' + arNum(o.got) + '/' + arNum(o.need));
     if (o.kind === 'champ'){
