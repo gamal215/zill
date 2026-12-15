@@ -1235,9 +1235,11 @@ function die(){
   if (WAR.panelOpen) closeWarPanel();
   const killed = G.total - G.enemies.filter(e=>!e.dead).length;
   const back = ZONES[G.cp || 0];
+  const where = G.zone ? G.zone.name : 'الطريق';
   document.getElementById('deadTxt').textContent =
-    'وصلت لـ' + (G.zone ? G.zone.name : 'الطريق') + ' وسقطت. ' + killed + ' من جند البيوت سقطوا قبلك.'
-    + (G.cp > 0 ? ' هترجع من أول ' + back.name + ' بدهبك وتطويرك.' : '');
+    'وصلت إلى ' + where + ' وسقطت. ' + arNum(killed) + ' من جند البيوت سقطوا قبلك.'
+    + (G.shrineTy != null ? ' هترجع من المقام اللي وصلته، بدهبك وتطويرك.'
+       : (G.cp > 0 ? ' هترجع من أول ' + back.name + ' بدهبك وتطويرك.' : ' الطريق لسه طويل، والبيوت مش هتستنى.'));
   document.getElementById('dead').classList.remove('hidden');
   saveRun();
 }
@@ -1248,8 +1250,8 @@ function win(){
   SFX.win();
   setTimeout(() => {
     document.getElementById('winTxt').textContent = G.arena
-      ? 'قتلت التِّنِّين في ' + Math.max(1, Math.round(G.t/60)) + ' دقيقة، والقاع بقى ليك.'
-      : 'وقعت ' + G.kills + ' من جند البيوت، وحامي العرش وقع بعد ' + Math.max(1, Math.round(G.t/60)) + ' دقيقة.';
+      ? 'قتلت التِّنِّين في ' + arNum(Math.max(1, Math.round(G.t/60))) + ' دقيقة، والقاع بقى ليك.'
+      : 'وقعت ' + arNum(G.kills) + ' من جند البيوت، وحامي العرش وقع بعد ' + arNum(Math.max(1, Math.round(G.t/60))) + ' دقيقة.';
     document.getElementById('win').classList.remove('hidden');
   }, 900);
 }

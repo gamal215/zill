@@ -230,10 +230,10 @@ function drawWorldEntities(){
       if (!p.dead){
         const rr = 15.5 + Math.sin(G.t*2.6)*0.9;
         ctx.save();
-        ctx.fillStyle = 'rgba(255,206,120,0.10)';
+        ctx.fillStyle = 'rgba(255,206,120,0.16)';
         ctx.beginPath(); ctx.ellipse(p.x, p.y+3, rr, rr*0.40, 0, 0, Math.PI*2); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,214,140,0.62)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255,226,160,0.85)';
+        ctx.lineWidth = 2.6;
         ctx.beginPath(); ctx.ellipse(p.x, p.y+3, rr, rr*0.40, 0, 0, Math.PI*2); ctx.stroke();
         ctx.restore();
       }
@@ -245,6 +245,27 @@ function drawWorldEntities(){
         alpha: p.dead ? 0.45 : (p.invuln > 0 && Math.floor(G.t*18)%2 ? 0.6 : 1),
         slashCol:'rgba(255,246,214,0.95)'
       });
+      // سهم دهبي فوق راس البطل: علامة «إنت هنا» تبان من غير تقريب
+      if (!p.dead){
+        const bob = Math.sin(G.t*3.4)*2.2;
+        const hy = p.y - 62 + bob;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,214,140,0.22)';
+        ctx.beginPath(); ctx.arc(p.x, hy+6, 15, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#ffd97a';
+        ctx.strokeStyle = '#1b1208'; ctx.lineWidth = 2.2; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x, hy + 11);
+        ctx.lineTo(p.x - 8.5, hy - 3);
+        ctx.lineTo(p.x - 3.4, hy - 3);
+        ctx.lineTo(p.x - 3.4, hy - 9);
+        ctx.lineTo(p.x + 3.4, hy - 9);
+        ctx.lineTo(p.x + 3.4, hy - 3);
+        ctx.lineTo(p.x + 8.5, hy - 3);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
     }});
   }
   list.sort((a,b)=>a.y-b.y);
