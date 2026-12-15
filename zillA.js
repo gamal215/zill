@@ -1,4 +1,4 @@
-/* ظِلّ — جزء من لعبة ظِلّ التِّنِّين. © جمال أيمن */
+/* ظِلّ — جزء من لعبة ظِلّ التِّنِّين. © جمال أيمن ٢٠٢٦ */
 'use strict';
 
 const cv = document.getElementById('cv');
@@ -1195,4 +1195,4 @@ function resize(){
   H = Math.max(1, Math.round(r.height));
   cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
   ctx.setTransform(DPR,0,0,DPR,0,0);
-}
+   }
