@@ -570,7 +570,7 @@ function drawAtmosphere(){
   // عمق: ظل ناعم على الحواف
   const vg = ctx.createRadialGradient(W*0.5, H*0.52, Math.min(W,H)*0.34, W*0.5, H*0.52, Math.max(W,H)*0.82);
   vg.addColorStop(0,'rgba(20,10,14,0)');
-  vg.addColorStop(1,'rgba(16,8,12,0.58)');
+  vg.addColorStop(1,'rgba(16,8,12,0.48)');
   ctx.fillStyle = vg; ctx.fillRect(0,0,W,H);
   // ضباب خفيف فوق
   const hz = ctx.createLinearGradient(0,0,0,H*0.35);
