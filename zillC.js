@@ -391,11 +391,12 @@ function drawLighting(){
   braziers.forEach(b => {
     if (Math.abs(b.x-G.cam.x) > W/2+120 || Math.abs(b.y-G.cam.y) > H/2+120) return;
     const sx = b.x - G.cam.x + W/2, sy = b.y - G.cam.y + H/2;
-    const r = 130 + Math.sin(G.t*6 + b.x)*6;
+    const r = 150 + Math.sin(G.t*6 + b.x)*7;
     const g = ctx.createRadialGradient(sx, sy-16, 0, sx, sy-16, r);
-    g.addColorStop(0,'rgba(255,178,84,0.36)');
-    g.addColorStop(0.22,'rgba(255,150,56,0.16)');
-    g.addColorStop(0.55,'rgba(255,120,40,0.07)');
+    g.addColorStop(0,'rgba(255,236,196,0.62)');
+    g.addColorStop(0.16,'rgba(255,182,88,0.30)');
+    g.addColorStop(0.48,'rgba(255,130,44,0.12)');
+    g.addColorStop(1,'rgba(255,100,20,0)');
     g.addColorStop(1,'rgba(255,90,20,0)');
     ctx.fillStyle = g;
     ctx.fillRect(sx-r, sy-r, r*2, r*2);
@@ -403,15 +404,15 @@ function drawLighting(){
   ctx.restore();
   // ضوء رئيسي من فوق الشمال، وظل بارد تحت اليمين
   const keyG = ctx.createLinearGradient(0, 0, W*0.9, H);
-  keyG.addColorStop(0,    'rgba(255,201,138,0.22)');
-  keyG.addColorStop(0.45, 'rgba(255,164,92,0.06)');
-  keyG.addColorStop(1,    'rgba(22,12,24,0.42)');
+  keyG.addColorStop(0,    'rgba(255,206,148,0.36)');
+  keyG.addColorStop(0.42, 'rgba(255,170,100,0.10)');
+  keyG.addColorStop(1,    'rgba(16,9,18,0.70)');
   ctx.fillStyle = keyG;
   ctx.fillRect(0,0,W,H);
   // وهج الشمس من فوق يسار
   const sg = ctx.createRadialGradient(W*0.08, -H*0.05, 0, W*0.08, -H*0.05, Math.max(W,H)*0.9);
-  sg.addColorStop(0,'rgba(255,216,156,0.26)');
-  sg.addColorStop(0.5,'rgba(255,172,92,0.07)');
+  sg.addColorStop(0,'rgba(255,220,164,0.44)');
+  sg.addColorStop(0.5,'rgba(255,172,92,0.12)');
   sg.addColorStop(1,'rgba(255,150,70,0)');
   ctx.fillStyle = sg;
   ctx.fillRect(0,0,W,H);
@@ -569,7 +570,7 @@ function drawAtmosphere(){
   // عمق: ظل ناعم على الحواف
   const vg = ctx.createRadialGradient(W*0.5, H*0.52, Math.min(W,H)*0.34, W*0.5, H*0.52, Math.max(W,H)*0.82);
   vg.addColorStop(0,'rgba(20,10,14,0)');
-  vg.addColorStop(1,'rgba(20,10,14,0.34)');
+  vg.addColorStop(1,'rgba(16,8,12,0.58)');
   ctx.fillStyle = vg; ctx.fillRect(0,0,W,H);
   // ضباب خفيف فوق
   const hz = ctx.createLinearGradient(0,0,0,H*0.35);
